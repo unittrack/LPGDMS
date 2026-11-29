@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LPG-DMS</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#2563eb">
+<style>
+:root{--ac:#2563eb;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+[data-t=glass-light]{--bg:linear-gradient(135deg,#c7d2fe,#fbcfe8,#bae6fd);--cd:rgba(255,255,255,.45);--tx:#0f172a;--mu:#475569;--bd:1px solid rgba(255,255,255,.7);--sh:0 8px 32px rgba(31,38,135,.15);--bl:blur(16px);--in:rgba(255,255,255,.6)}
+[data-t=glass-dark]{--bg:linear-gradient(135deg,#0f172a,#312e81,#1e1b4b);--cd:rgba(255,255,255,.08);--tx:#f1f5f9;--mu:#94a3b8;--bd:1px solid rgba(255,255,255,.15);--sh:0 8px 32px rgba(0,0,0,.4);--bl:blur(16px);--in:rgba(255,255,255,.1)}
+[data-t=neu-light]{--bg:#e0e5ec;--cd:#e0e5ec;--tx:#1f2937;--mu:#64748b;--bd:none;--sh:8px 8px 16px #a3b1c6,-8px -8px 16px #fff;--bl:none;--in:#e0e5ec}
+[data-t=neu-dark]{--bg:#2b2f36;--cd:#2b2f36;--tx:#e5e7eb;--mu:#9ca3af;--bd:none;--sh:8px 8px 16px #1c1f24,-8px -8px 16px #3a3f48;--bl:none;--in:#2b2f36}
+html,body{margin:0;min-height:100%}
+body{font:14px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg) fixed;color:var(--tx)}
+.cd{background:var(--cd);border:var(--bd);box-shadow:var(--sh);backdrop-filter:var(--bl);-webkit-backdrop-filter:var(--bl);border-radius:16px}
+.in{background:var(--in);color:var(--tx);border:1px solid rgba(128,128,128,.3);border-radius:10px;padding:9px 11px;font:inherit;width:100%}
+select.in{width:auto}
+.btn{background:var(--ac);color:#fff;border:0;border-radius:10px;padding:9px 14px;font:inherit;font-weight:600;cursor:pointer}
+.btn.g{background:var(--in);color:var(--tx);border:1px solid rgba(128,128,128,.3)}
+.btn.r{background:#dc2626}.btn.s{padding:5px 9px;font-size:12px}
+#app{min-height:100vh}
+.side{position:fixed;left:0;top:0;bottom:0;width:220px;padding:14px;z-index:20;overflow:auto;margin:10px;border-radius:16px}
+.main{margin-left:240px;padding:10px 14px 24px 4px}
+.nav{display:flex;gap:8px;align-items:center;padding:10px 12px;border-radius:10px;cursor:pointer;margin:3px 0;color:var(--tx)}
+.nav.on{background:var(--ac);color:#fff}
+.top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;margin:10px 0}
+.top h2{margin:0;flex:1;font-size:18px}
+.hm{display:none}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.g2{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-top:14px}
+.k{padding:16px;cursor:pointer;transition:transform .15s}.k:hover{transform:translateY(-3px)}
+.k b{font-size:26px;display:block;margin-top:4px}.k span{color:var(--mu)}
+.p{padding:16px}.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse}th,td{padding:9px 10px;text-align:left;white-space:nowrap;border-bottom:1px solid rgba(128,128,128,.2)}
+th{color:var(--mu);font-size:12px;text-transform:uppercase}
+.bd{padding:2px 9px;border-radius:20px;font-size:12px;font-weight:600;background:rgba(100,116,139,.25)}
+.bd.red{background:#dc2626;color:#fff}.bd.amb{background:#f59e0b;color:#111}.bd.grn{background:#16a34a;color:#fff}
+.bl{animation:bl 1s infinite}@keyframes bl{50%{opacity:.25}}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}.tools .in{max-width:240px}
+.leg{display:flex;flex-direction:column;gap:6px}.leg div{cursor:pointer;display:flex;gap:6px;align-items:center}.leg i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.dn{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.mod{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:50;padding:14px}
+.mod .cd{background:var(--bg);background-attachment:fixed;max-width:460px;width:100%;max-height:90vh;overflow:auto;padding:18px}
+.mod label{display:block;margin:8px 0 3px;color:var(--mu);font-size:12px}
+.off{background:#f59e0b;color:#111;text-align:center;padding:5px;font-weight:600}
+.lg{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;position:relative;overflow:hidden}
+.lg .cd{width:100%;max-width:380px;padding:26px;position:relative;z-index:2}
+.fl{position:absolute;font-size:38px;opacity:.55;animation:fl 7s ease-in-out infinite}
+@keyframes fl{50%{transform:translateY(-26px) rotate(8deg)}}
+.pw{position:relative}.pw button{position:absolute;right:6px;top:4px;background:none;border:0;font-size:18px;cursor:pointer}
+.al{padding:9px 11px;border-left:4px solid #f59e0b;margin:6px 0;border-radius:8px;background:var(--in);cursor:pointer}.al.d{border-color:#dc2626}
+.bell{position:relative;cursor:pointer;font-size:20px;background:none;border:0}
+.bell em{position:absolute;top:-4px;right:-6px;background:#dc2626;color:#fff;border-radius:10px;font:700 11px sans-serif;padding:1px 5px}
+.logo{width:38px;height:38px;border-radius:10px;object-fit:cover;background:var(--ac);display:inline-flex;align-items:center;justify-content:center;font-size:20px}
+@media(max-width:860px){.side{transform:translateX(-120%);transition:.2s}.side.o{transform:none}.main{margin-left:0;padding:0 10px 24px}.hm{display:inline-block}}
+@media print{.side,.top,.tools,.btn,.off{display:none!important}.main{margin:0}body{background:#fff;color:#000}}
+</style></head><body>
+<div id="app"></div><div id="md"></div>
+<script>
+const $=s=>document.querySelector(s),L=localStorage;
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ist=t=>new Date(t).toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'}),TD=ist(Date.now()),dd=n=>ist(Date.now()+n*864e5);
+const CYL='<svg width="1em" height="1em" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-.12em"><rect x="8.5" y="1" width="7" height="3" rx="1"/><rect x="10.5" y="4" width="3" height="2.5"/><path d="M7 11a5 5 0 0 1 10 0v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z"/></svg>';
+const SKUS=['19 kg','33 kg','47.5 kg','425 kg'];
+const DEF={name:'Your Dealership',tag:'Commercial LPG Distribution',color:'#2563eb',logo:''};
+const ROLES0=[{id:'R001',name:'Owner',modules:'all'},{id:'R002',name:'Sales',modules:'customers,orders'},{id:'R003',name:'Accounts',modules:'customers,invoices'},{id:'R004',name:'Operations',modules:'orders,stock,customers'},{id:'R005',name:'Delivery',modules:'orders'}];
+const emptyDB=()=>({s:{...DEF},roles:[],users:[],customers:[],orders:[],stock:[],invoices:[],audit:[]});
+let DB=emptyDB();
+const save=()=>window.persist?window.persist():Promise.resolve();
+const OS=['New','Pending Approval','Approved','On Hold','Dispatched','Delivered','Cancelled'];
+const TR={'New':['Pending Approval','Cancelled'],'Pending Approval':['Approved','On Hold','Cancelled'],'Approved':['Dispatched','On Hold','Cancelled'],'On Hold':['Pending Approval','Approved','Cancelled'],'Dispatched':['Delivered','Cancelled'],'Delivered':[],'Cancelled':[]};
+function mv(o,from,id){const g=DB.stock.find(s=>s.location==='Godown'&&s.sku===o.sku);
+if(o.status==='Dispatched'){if(!g||g.filled<o.qty)return`Not enough filled ${o.sku} in Godown (available ${g?g.filled:0})`;g.filled-=o.qty;log(`Stock: Godown ${o.sku} filled -${o.qty} (order ${id})`)}
+else if(o.status==='Cancelled'&&from==='Dispatched'&&g){g.filled+=o.qty;log(`Stock: Godown ${o.sku} filled +${o.qty} returned (order ${id})`)}
+else if(o.status==='Delivered'&&g){g.empty+=o.qty;log(`Stock: Godown ${o.sku} empty +${o.qty} collected (order ${id})`)}}
+const E={
+customers:{t:'Customers',i:'🏢',f:[['name','Name'],['category','Category','s',['Manufacturing','Restaurant','Hotel','Catering','Commercial Kitchen','Other']],['phone','Phone'],['credit','Credit limit (₹)','n'],['status','Status','s',['Active','Inactive','On Hold','Blocked']]],st:r=>r.status},
+orders:{t:'Orders',i:'📦',f:[['customer','Customer','c'],['sku','SKU','s',SKUS],['qty','Cylinders','n'],['status','Status','s',OS],['date','Date','d']],st:r=>r.status},
+stock:{t:'Cylinder stock',i:CYL,f:[['location','Location'],['sku','SKU','s',SKUS],['filled','Filled','n'],['empty','Empty','n'],['min','Min level','n']],st:r=>r.min&&r.filled<r.min?'Low':'OK'},
+invoices:{t:'Invoices',i:'🧾',f:[['invoice','Invoice no.'],['customer','Customer','c'],['amount','Amount (₹)','n'],['due','Due date','d'],['status','Status','s',['Unpaid','Paid']]],st:r=>r.status==='Unpaid'&&r.due<TD?'Overdue':r.status},
+users:{t:'Users',i:'👤',f:[['name','Name'],['username','Email'],['pw','Password (new users only)','p'],['role','Role','r'],['status','Status','s',['Active','Inactive']]],st:r=>r.status},
+roles:{t:'Roles (RBAC)',i:'🔐',f:[['name','Role name'],['modules','Modules (all or comma list: customers,orders,stock,invoices,users,roles,audit,settings)']]}};
+const NAV=['dashboard','customers','orders','stock','invoices','users','roles','audit','settings'];
+let S=null,V={m:'dashboard',q:'',f:''},DP=null;
+
+const ok=m=>{if(m==='dashboard'||m==='alerts')return 1;const r=DB.roles.find(x=>x.name===S.role);return r&&(r.modules.trim()==='all'||r.modules.split(',').map(x=>x.trim()).includes(m))};
+function log(a){DB.audit.unshift({id:Date.now()+'-'+Math.random().toString(36).slice(2,6),t:new Date().toISOString(),u:S?S.username:'-',role:S?S.role:'-',a});return save()}
+function theme(){document.documentElement.dataset.t=L.getItem('dms_theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'glass-dark':'glass-light');document.documentElement.style.setProperty('--ac',DB.s.color)}
+const logoH=()=>DB.s.logo?`<img class="logo" src="${esc(DB.s.logo)}">`:`<span class="logo">🔥</span>`;
+/* manifest for install */
+
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();DP=e;if(S)R()});
+addEventListener('online',()=>R());addEventListener('offline',()=>R());
+function install(){if(DP){DP.prompt();DP=null;R()}else info('Install app','On iPhone: tap Share → Add to Home Screen. On Android/Chrome: menu → Install app / Add to Home screen. On desktop: use the install icon in the address bar.')}
+function info(t,m){$('#md').innerHTML=`<div class="mod"><div class="cd"><h3>${t}</h3><p>${m}</p><button class="btn" onclick="cm()">OK</button></div></div>`}
+const cm=()=>$('#md').innerHTML='';
+function login(){const fl=[CYL,'🔥','🚚','📦','⛽','🧾','🏭','🍽️'].map((e,i)=>`<span class="fl" style="left:${(i*13+5)%90}%;top:${(i*29+8)%85}%;animation-delay:${i*.7}s">${e}</span>`).join('');
+$('#app').innerHTML=`<div class="lg">${fl}<form class="cd" autocomplete="off" onsubmit="return doLogin(event)"><div style="text-align:center">${logoH()}<h2 style="margin:8px 0 0">${esc(DB.s.name)}</h2><div style="color:var(--mu)">${esc(DB.s.tag)}</div></div>
+<label>Email</label><input class="in" id="lu" type="email" autocomplete="off" autocapitalize="none"><label>Password</label><div class="pw"><input class="in" id="lp" type="password" autocomplete="new-password"><button type="button" onclick="eye()" id="ey">👁</button></div>
+<div id="le" style="color:#dc2626;min-height:20px;margin:6px 0"></div><button class="btn" style="width:100%">Sign in</button>
+</form></div>`}
+function eye(){const p=$('#lp');p.type=p.type==='password'?'text':'password';$('#ey').textContent=p.type==='password'?'👁':'🙈'}
+function doLogin(e){e.preventDefault();$('#le').textContent='Signing in…';window.fbLogin($('#lu').value.trim(),$('#lp').value).catch(x=>{$('#le').textContent=x.message});return false}
+function afterLogin(){log('Logged in');V={m:'dashboard',q:'',f:''};R();
+let first=1;try{first=!L.getItem('dms_inst');L.setItem('dms_inst','1')}catch(x){}
+if(first)$('#md').innerHTML=`<div class="mod"><div class="cd"><h3>📲 Install this app</h3><p>Add it to your home screen for quick access and offline use.</p><button class="btn" onclick="cm();install()">Install</button> <button class="btn g" onclick="cm()">Later</button></div></div>`;
+return false}
+async function logout(){await log('Logged out');await window.fbLogout()}
+function alerts(){const a=[];DB.invoices.forEach(i=>{if(i.status==='Paid')return;if(i.due<TD)a.push({c:'d',t:`Overdue: ${i.invoice} · ${i.customer} · ₹${i.amount.toLocaleString('en-IN')}`,m:'invoices',f:'Overdue'});else if(i.due<=dd(3))a.push({c:'w',t:`Reminder: ${i.invoice} due ${i.due}`,m:'invoices',f:'Unpaid'})});
+DB.orders.filter(o=>o.status==='Pending Approval').forEach(o=>a.push({c:'w',t:`Order ${o.id} pending approval · ${o.customer}`,m:'orders',f:'Pending Approval'}));
+DB.stock.filter(s=>E.stock.st(s)==='Low').forEach(s=>a.push({c:'d',t:`Low stock: ${s.sku} at ${s.location} (${s.filled} < ${s.min})`,m:'stock',f:'Low'}));return a}
+function go(m,f){V={m,q:'',f:f||''};const s=$('.side');if(s)s.classList.remove('o');R();scrollTo(0,0)}
+function R(){theme();if(!S){$('#app').innerHTML='';return login()}
+const al=alerts().length,e=E[V.m],ttl=V.m==='dashboard'?'Dashboard':V.m==='alerts'?'Alerts & reminders':V.m==='audit'?'Audit log':V.m==='settings'?'Settings':e.t;
+if(!ok(V.m))V.m='dashboard';
+$('#app').innerHTML=`${navigator.onLine?'':'<div class="off">Offline – changes are saved on this device</div>'}
+<aside class="side cd"><div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">${logoH()}<b>${esc(DB.s.name)}</b></div>
+${NAV.filter(ok).map(m=>`<div class="nav ${V.m===m?'on':''}" onclick="go('${m}')">${m==='dashboard'?'📊 Dashboard':m==='audit'?'📜 Audit log':m==='settings'?'⚙️ Settings':E[m].i+' '+E[m].t}</div>`).join('')}</aside>
+<div class="main"><div class="top cd"><button class="btn g hm" onclick="$('.side').classList.toggle('o')">☰</button><h2>${ttl}</h2>
+<select class="in" onchange="L.setItem('dms_theme',this.value);R()">${[['glass-light','Glass Light'],['glass-dark','Glass Dark'],['neu-light','Neumorphic Light'],['neu-dark','Neumorphic Dark']].map(t=>`<option value="${t[0]}" ${(L.getItem('dms_theme')||'glass-light')===t[0]?'selected':''}>${t[1]}</option>`).join('')}</select>
+${DP?'<button class="btn s" onclick="install()">Install app</button>':''}
+<button class="bell" onclick="go('alerts')">🔔${al?`<em class="bl">${al}</em>`:''}</button><span>${esc(S.name)} <span class="bd">${esc(S.role)}</span></span><button class="btn g s" onclick="logout()">Logout</button></div>
+<div id="v">${V.m==='dashboard'?dash():V.m==='alerts'?alv():V.m==='audit'?aud():V.m==='settings'?sett():tbl(V.m)}</div></div>`}
+function bdg(v){const c={Overdue:'red',Low:'red','Pending Approval':'amb','On Hold':'amb',Blocked:'red',Delivered:'grn',Paid:'grn',OK:'grn',Active:'grn',Approved:'grn'}[v]||'';return`<span class="bd ${c} ${['Overdue','Pending Approval','Low'].includes(v)?'bl':''}">${esc(v)}</span>`}
+function donut(d,m){const t=d.reduce((a,x)=>a+x.v,0)||1;let acc=0;const c=d.map(x=>{const p=x.v/t*100,s=`<circle r="15.9155" cx="21" cy="21" fill="none" stroke="${x.c}" stroke-width="6" stroke-dasharray="${p} ${100-p}" stroke-dashoffset="${25-acc}" style="cursor:pointer" onclick="go('${m}','${x.l}')"/>`;acc+=p;return s}).join('');
+return`<div class="dn"><svg width="170" height="170" viewBox="0 0 42 42">${c}<text x="21" y="22.5" text-anchor="middle" font-size="7" font-weight="700" fill="currentColor">${t===1&&!d.some(x=>x.v)?0:t}</text></svg><div class="leg">${d.map(x=>`<div onclick="go('${m}','${x.l}')"><i style="background:${x.c}"></i>${x.l} <b>${x.v}</b></div>`).join('')}</div></div>`}
+const PAL=['#2563eb','#f59e0b','#16a34a','#dc2626','#8b5cf6','#06b6d4','#64748b'];
+function dash(){const ov=DB.invoices.filter(i=>E.invoices.st(i)==='Overdue'),out=DB.invoices.filter(i=>i.status==='Unpaid').reduce((a,i)=>a+i.amount,0);
+const K=[['Active customers',DB.customers.filter(c=>c.status==='Active').length,'customers','Active'],['Pending approval',DB.orders.filter(o=>o.status==='Pending Approval').length,'orders','Pending Approval',1],['Overdue invoices',ov.length,'invoices','Overdue',1],['Outstanding','₹'+out.toLocaleString('en-IN'),'invoices','Unpaid'],['Low stock items',DB.stock.filter(s=>E.stock.st(s)==='Low').length,'stock','Low',1],['Delivered orders',DB.orders.filter(o=>o.status==='Delivered').length,'orders','Delivered']].filter(k=>ok(k[2]));
+const od=OS.map((s,i)=>({l:s,v:DB.orders.filter(o=>o.status===s).length,c:PAL[i]})).filter(x=>x.v);
+const sd=SKUS.map((s,i)=>({l:s,v:DB.stock.filter(x=>x.sku===s).reduce((a,x)=>a+x.filled,0),c:PAL[i]}));
+const ag=[['Not due',x=>x.due>=TD],['1–30 days',x=>x.due<TD&&x.due>=dd(-30)],['31–60 days',x=>x.due<dd(-30)&&x.due>=dd(-60)],['60+ days',x=>x.due<dd(-60)]].map((a,i)=>({l:a[0],v:DB.invoices.filter(x=>x.status==='Unpaid'&&a[1](x)).length,c:PAL[i+2]}));
+return`<div class="grid">${K.map(k=>`<div class="cd k" onclick="go('${k[2]}','${k[3]}')"><span>${k[0]}</span><b class="${k[4]&&k[1]?'bl':''}">${k[1]}</b></div>`).join('')}</div>
+<div class="g2">${ok('orders')?`<div class="cd p"><h3>Orders by status</h3>${donut(od,'orders')}</div>`:''}${ok('stock')?`<div class="cd p"><h3>Filled stock by SKU</h3>${donut(sd,'stock')}</div>`:''}</div>
+<div class="g2">${ok('invoices')?`<div class="cd p"><h3>Unpaid invoices by ageing (count)</h3>${donut(ag,'invoices')}</div>`:''}<div class="cd p"><h3>Alerts</h3>${alerts().slice(0,5).map(a=>`<div class="al ${a.c}" onclick="go('${a.m}','${a.f}')">${esc(a.t)}</div>`).join('')||'All clear ✅'}</div></div>`}
+function alv(){return`<div class="cd p">${alerts().map(a=>`<div class="al ${a.c}" onclick="go('${a.m}','${a.f}')">${esc(a.t)}</div>`).join('')||'No alerts'}</div>`}
+function fr(m){return DB[m].filter(r=>(!V.q||Object.entries(r).filter(x=>x[0]!=='pw').map(x=>x[1]).join(' ').toLowerCase().includes(V.q.toLowerCase()))&&(!V.f||(E[m].st?E[m].st(r):'')===V.f))}
+function rows(m){const e=E[m];return fr(m).map(r=>`<tr>${e.f.filter(f=>f[2]!=='p').map(f=>{const v=r[f[0]];return`<td>${f[2]==='p'?'••••••':f[0]==='status'?bdg(v):esc(v)}</td>`}).join('')}${e.st&&!e.f.some(f=>f[0]==='status')?`<td>${bdg(e.st(r))}</td>`:''}${e.st&&m==='invoices'?'':''}<td><button class="btn s g" onclick="form('${m}','${r.id}')">Edit</button> <button class="btn s r" onclick="del('${m}','${r.id}')">Delete</button></td></tr>`).join('')||`<tr><td colspan="9">No records</td></tr>`}
+function tbl(m){const e=E[m],opts=e.st?[...new Set(DB[m].map(e.st).concat(m==='invoices'?['Overdue']:[]))]:[];
+return`<div class="cd p"><div class="tools"><input class="in" placeholder="Search…" value="${esc(V.q)}" oninput="V.q=this.value;$('#tb').innerHTML=rows('${m}')">
+${opts.length?`<select class="in" onchange="V.f=this.value;R()"><option value="">All</option>${opts.map(o=>`<option ${V.f===o?'selected':''}>${esc(o)}</option>`).join('')}</select>`:''}
+<button class="btn" onclick="form('${m}')">+ Add</button><button class="btn g" onclick="csv('${m}')">⬇ CSV</button><button class="btn g" onclick="print()">🖨 Print / Save PDF</button></div>
+<div class="tw"><table><thead><tr>${e.f.filter(f=>f[2]!=='p').map(f=>`<th>${f[1].split(' (')[0]}</th>`).join('')}${e.st&&!e.f.some(f=>f[0]==='status')?'<th>Level</th>':''}<th>Actions</th></tr></thead><tbody id="tb">${rows(m)}</tbody></table></div></div>`}
+function csv(m,data,name){const e=E[m],H=e?e.f.filter(f=>f[2]!=='p').map(f=>f[0]):Object.keys(data[0]||{}),D=data||fr(m);
+const t=[H.join(',')].concat(D.map(r=>H.map(h=>'"'+String(r[h]==null?'':r[h]).replace(/"/g,'""')+'"').join(','))).join('\n');
+try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download=(name||m)+'-'+TD+'.csv';a.click()}catch(x){}log('Exported CSV: '+(name||m))}
+function form(m,id){const e=E[m],r=id?DB[m].find(x=>x.id===id):{};
+const inp=f=>{const[k,l,t,o]=f,v=r[k]==null?'':r[k];
+if(t==='s'||t==='c'||t==='r'){const ol=t==='c'?DB.customers.map(c=>c.name):t==='r'?DB.roles.map(x=>x.name):o;return`<select class="in" style="width:100%" name="${k}">${ol.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')}</select>`}
+return`<input class="in" name="${k}" type="${t==='n'?'number':t==='d'?'date':t==='p'?'password':'text'}" value="${t==='p'?'':esc(v)}" ${t==='n'?'min="0"':''} placeholder="${t==='p'&&id?'Ignored when editing':''}" autocomplete="off">`};
+$('#md').innerHTML=`<div class="mod"><form class="cd" onsubmit="return sv(event,'${m}','${id||''}')"><h3>${id?'Edit':'Add'} ${e.t}</h3>${e.f.map(f=>`<label>${f[1]}</label>${inp(f)}`).join('')}<div style="margin-top:14px"><button class="btn">Save</button> <button type="button" class="btn g" onclick="cm()">Cancel</button></div></form></div>`}
+function sv(ev,m,id){ev.preventDefault();const fd=new FormData(ev.target),o={};E[m].f.forEach(f=>{let v=fd.get(f[0]);o[f[0]]=f[2]==='n'?+v:v});
+const bad=t=>{info('Please check',t);return false};
+if(m==='users'){if(!id&&!o.pw)return bad('Password is required');if(DB.users.some(u=>u.username.toLowerCase()===o.username.toLowerCase()&&u.id!==id))return bad('Email already exists');if(!id&&o.pw.length<6)return bad('Password must be at least 6 characters')}
+if(m==='invoices'&&DB.invoices.some(i=>i.invoice===o.invoice&&i.id!==id))return bad('Invoice number already exists');
+if(m==='roles'){const k=o.modules.split(',').map(x=>x.trim()).filter(Boolean);if(o.modules.trim()!=='all'&&(!k.length||k.some(x=>!['customers','orders','stock','invoices','users','roles','audit','settings'].includes(x))))return bad('Modules must be all, or a comma list of: customers, orders, stock, invoices, users, roles, audit, settings')}
+if(m==='orders'){if(!(o.qty>0))return bad('Quantity must be more than 0');const old=id&&DB.orders.find(x=>x.id===id);
+if(!old||old.status!==o.status){const c=DB.customers.find(c=>c.name===o.customer);if(!c||c.status!=='Active')return bad('Customer must be Active (not Inactive, On Hold or Blocked)')}
+if(!old&&!['New','Pending Approval'].includes(o.status))return bad('A new order must start as New or Pending Approval');
+if(old&&old.status!==o.status){if(!(TR[old.status]||[]).includes(o.status))return bad(`Cannot move an order from ${old.status} to ${o.status}`);const er=mv(o,old.status,id);if(er)return bad(er)}}
+const pwd=o.pw;if(m==='users'){delete o.pw;if(!id){window.fbCreateUser(o.username,pwd).then(uid=>{o.id=uid;DB.users.push(o);log('Created user '+o.username);save();cm();R()}).catch(x=>bad(x.message));return false}}
+if(id){Object.assign(DB[m].find(x=>x.id===id),o);log(`Updated ${m} ${id}`)}else{const p={customers:'C',orders:'O',stock:'S',invoices:'I',users:'U',roles:'R'}[m],n=Math.max(0,...DB[m].map(x=>+x.id.slice(1)))+1;o.id=p+String(n).padStart(3,'0');DB[m].push(o);log(`Created ${m} ${o.id}`)}
+save();cm();R();return false}
+function del(m,id){$('#md').innerHTML=`<div class="mod"><div class="cd"><h3>Delete ${id}?</h3><p>This cannot be undone. In production, financial and stock records are corrected by reversal instead.</p><button class="btn r" onclick="dl('${m}','${id}')">Delete</button> <button class="btn g" onclick="cm()">Cancel</button></div></div>`}
+function rst(){$('#md').innerHTML=`<div class="mod"><div class="cd"><h3>Reset all demo data?</h3><p>Everything you entered will be erased.</p><button class="btn r" onclick="DB=seed();save();logout()">Yes, reset</button> <button class="btn g" onclick="cm()">Cancel</button></div></div>`}
+function dl(m,id){if(m==='users'&&id===S.id){return info('Blocked','You cannot delete your own account.')}DB[m]=DB[m].filter(x=>x.id!==id);log(`Deleted ${m} ${id}`);save();cm();R()}
+function aud(){const d=DB.audit.map(a=>({time:new Date(a.t).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}),user:a.u,role:a.role,action:a.a}));
+return`<div class="cd p"><div class="tools"><input class="in" placeholder="Search audit…" oninput="V.q=this.value;$('#tb').innerHTML=ar()" value="${esc(V.q)}"><button class="btn g" onclick="csv('x',aud2(),'audit-log')">⬇ CSV</button><button class="btn g" onclick="print()">🖨 Print / Save PDF</button></div><div class="tw"><table><thead><tr><th>Time (IST)</th><th>User</th><th>Role</th><th>Action</th></tr></thead><tbody id="tb">${ar()}</tbody></table></div></div>`}
+const aud2=()=>DB.audit.map(a=>({time:a.t,user:a.u,role:a.role,action:a.a}));
+function ar(){return DB.audit.filter(a=>!V.q||(a.u+a.a+a.role).toLowerCase().includes(V.q.toLowerCase())).map(a=>`<tr><td>${new Date(a.t).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}</td><td>${esc(a.u)}</td><td>${esc(a.role)}</td><td>${esc(a.a)}</td></tr>`).join('')||'<tr><td colspan="4">No entries</td></tr>'}
+function sett(){const s=DB.s;return`<div class="cd p" style="max-width:520px"><h3>Company branding</h3><label>Company name</label><input class="in" id="sn" value="${esc(s.name)}"><label>Tagline</label><input class="in" id="st" value="${esc(s.tag)}"><label>Accent colour</label><input type="color" id="sc" value="${s.color}"><label>Logo (small image)</label><input type="file" accept="image/*" id="sl" class="in">
+<div style="margin-top:14px"><button class="btn" onclick="sset()">Save branding</button> <button class="btn g" onclick="DB.s.logo='';save();R()">Remove logo</button></div>
+</div>`}
+function sset(){const f=$('#sl').files[0],go2=l=>{DB.s.name=$('#sn').value;DB.s.tag=$('#st').value;DB.s.color=$('#sc').value;if(l)DB.s.logo=l;log('Updated branding');save();R()};
+if(f&&f.size<400000){const r=new FileReader();r.onload=()=>go2(r.result);r.readAsDataURL(f)}else go2()}
+R();
+</script>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUserWithEmailAndPassword}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import{initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,getDoc,setDoc,deleteDoc,collection,onSnapshot,query,orderBy,limit}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const cfg={apiKey:"AIzaSyCsQy3f5zARt9FW_1PNmvZuC4iPOJzj1sM",authDomain:"lpgdms.firebaseapp.com",projectId:"lpgdms",storageBucket:"lpgdms.firebasestorage.app",messagingSenderId:"1025952882462",appId:"1:1025952882462:web:e7a454817cc475c6c2b30f"};
+const app=initializeApp(cfg),auth=getAuth(app);
+const db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
+const COLS=['customers','orders','stock','invoices','users','roles'];
+let snap={},unsubs=[],msg='';
+const ui=()=>{if(S&&!$('#md').innerHTML)R()};
+window.persist=()=>{const ps=[];
+for(const c of COLS){const old=snap[c]||{},ids=new Set();
+for(const r of DB[c]){ids.add(r.id);const j=JSON.stringify(r);if(old[r.id]!==j){old[r.id]=j;ps.push(setDoc(doc(db,c,r.id),r))}}
+for(const id of Object.keys(old))if(!ids.has(id)){delete old[id];ps.push(deleteDoc(doc(db,c,id)))}
+snap[c]=old}
+const sj=JSON.stringify(DB.s);if(snap.s!==sj){snap.s=sj;ps.push(setDoc(doc(db,'settings','main'),DB.s))}
+const a=snap.audit||(snap.audit={});for(const r of DB.audit)if(!a[r.id]){a[r.id]=1;ps.push(setDoc(doc(db,'audit',r.id),r))}
+return Promise.race([Promise.all(ps).catch(e=>console.warn(e.message)),new Promise(r=>setTimeout(r,1500))])};
+window.fbLogin=(e,p)=>signInWithEmailAndPassword(auth,e,p).catch(()=>{throw new Error('Invalid email or password')});
+window.fbLogout=()=>signOut(auth);
+window.fbCreateUser=async(e,p)=>{const sec=initializeApp(cfg,'sec'+Date.now()),a=getAuth(sec);const c=await createUserWithEmailAndPassword(a,e,p);await signOut(a);return c.user.uid};
+function listen(){
+COLS.forEach(c=>unsubs.push(onSnapshot(collection(db,c),s=>{DB[c]=s.docs.map(d=>d.data());snap[c]=Object.fromEntries(DB[c].map(r=>[r.id,JSON.stringify(r)]));ui()},e=>console.warn(c,e.message))));
+unsubs.push(onSnapshot(doc(db,'settings','main'),s=>{if(s.exists()){DB.s={...DEF,...s.data()};snap.s=JSON.stringify(DB.s);ui()}}));
+unsubs.push(onSnapshot(query(collection(db,'audit'),orderBy('t','desc'),limit(300)),s=>{DB.audit=s.docs.map(d=>d.data());snap.audit=Object.fromEntries(DB.audit.map(r=>[r.id,1]));ui()},e=>console.warn('audit',e.message)))}
+onAuthStateChanged(auth,async u=>{
+unsubs.forEach(f=>f());unsubs=[];snap={};
+if(!u){S=null;DB=emptyDB();cm();R();if(msg){const el=$('#le');if(el)el.textContent=msg;msg=''}return}
+try{let p=await getDoc(doc(db,'users',u.uid));
+if(!p.exists()){const b=await getDoc(doc(db,'meta','bootstrapped'));
+if(b.exists())throw new Error('No access yet. Ask the owner to add your email under Users.');
+await setDoc(doc(db,'meta','bootstrapped'),{by:u.uid,at:Date.now()});
+await setDoc(doc(db,'users',u.uid),{id:u.uid,name:(u.email||'Owner').split('@')[0],username:u.email,role:'Owner',status:'Active'});
+for(const r of ROLES0)await setDoc(doc(db,'roles',r.id),r);
+await setDoc(doc(db,'settings','main'),DEF);
+p=await getDoc(doc(db,'users',u.uid))}
+const d=p.data();if(d.status!=='Active')throw new Error('This account is inactive.');
+S={id:u.uid,name:d.name,username:u.email,role:d.role};listen();afterLogin()
+}catch(e){msg=e.message;await signOut(auth)}});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
