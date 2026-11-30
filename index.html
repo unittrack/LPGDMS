@@ -85,7 +85,9 @@ orders:{t:'Orders',i:'📦',f:[['customer','Customer','c'],['sku','SKU','s',SKUS
 stock:{t:'Cylinder stock',i:CYL,f:[['location','Location'],['sku','SKU','s',SKUS],['filled','Filled','n'],['empty','Empty','n'],['min','Min level','n']],st:r=>r.min&&r.filled<r.min?'Low':'OK'},
 invoices:{t:'Invoices',i:'🧾',f:[['invoice','Invoice no.'],['customer','Customer','c'],['amount','Amount (₹)','n'],['due','Due date','d'],['status','Status','s',['Unpaid','Paid']]],st:r=>r.status==='Unpaid'&&r.due<TD?'Overdue':r.status},
 users:{t:'Users',i:'👤',f:[['name','Name'],['username','Email'],['pw','Password (new users only)','p'],['role','Role','r'],['status','Status','s',['Active','Inactive']]],st:r=>r.status},
-roles:{t:'Roles (RBAC)',i:'🔐',f:[['name','Role name'],['modules','Modules (all or comma list: customers,orders,stock,invoices,users,roles,audit,settings)']]}};
+roles:{t:'Roles (RBAC)',i:'🔐',f:[['name','Role name'],['modules','Permissions','m']]}};
+const PERMS=[['customers','Customers'],['orders','Orders'],['stock','Cylinder stock'],['invoices','Invoices'],['approve','Approve orders']];
+const permText=v=>v==='all'?'All (full access)':String(v||'').split(',').map(x=>x.trim()).map(x=>(PERMS.find(p=>p[0]===x)||[x,x])[1]).join(', ');
 const NAV=['dashboard','customers','orders','stock','invoices','users','roles','audit','settings'];
 let S=null,V={m:'dashboard',q:'',f:''},DP=null;
 
@@ -159,7 +161,7 @@ return`<div class="grid">${K.map(k=>`<div class="cd k" onclick="go('${k[2]}','${
 function alv(){return`<div class="cd p">${alerts().map(a=>`<div class="al ${a.c}" onclick="go('${a.m}','${a.f}')">${esc(a.t)}</div>`).join('')||'No alerts'}</div>`}
 const age=x=>x.status!=='Unpaid'?'':x.due>=TD?'Not due':x.due>=dd(-30)?'1–30 days':x.due>=dd(-60)?'31–60 days':'60+ days';
 function fr(m){return DB[m].filter(r=>(!V.q||Object.entries(r).filter(x=>x[0]!=='pw').map(x=>x[1]).join(' ').toLowerCase().includes(V.q.toLowerCase()))&&(!V.f||(E[m].st?E[m].st(r):'')===V.f||(m==='stock'&&r.sku===V.f)||(m==='invoices'&&age(r)===V.f)))}
-function rows(m){const e=E[m];return fr(m).map(r=>`<tr>${e.f.filter(f=>f[2]!=='p').map(f=>{const v=r[f[0]];return`<td>${f[2]==='p'?'••••••':f[0]==='status'?bdg(v):esc(v)}</td>`}).join('')}${e.st&&!e.f.some(f=>f[0]==='status')?`<td>${bdg(e.st(r))}</td>`:''}${e.st&&m==='invoices'?'':''}<td><button class="btn s g" onclick="openForm('${m}','${r.id}')">Edit</button> <button class="btn s r" onclick="del('${m}','${r.id}')">Delete</button></td></tr>`).join('')||`<tr><td colspan="9">No records</td></tr>`}
+function rows(m){const e=E[m];return fr(m).map(r=>`<tr>${e.f.filter(f=>f[2]!=='p').map(f=>{const v=r[f[0]];return`<td>${f[2]==='p'?'••••••':f[0]==='status'?bdg(v):f[2]==='m'?esc(permText(v)):esc(v)}</td>`}).join('')}${e.st&&!e.f.some(f=>f[0]==='status')?`<td>${bdg(e.st(r))}</td>`:''}${e.st&&m==='invoices'?'':''}<td><button class="btn s g" onclick="openForm('${m}','${r.id}')">Edit</button> <button class="btn s r" onclick="del('${m}','${r.id}')">Delete</button></td></tr>`).join('')||`<tr><td colspan="9">No records</td></tr>`}
 function tbl(m){const e=E[m],opts=e.st?[...new Set(DB[m].map(e.st).concat(m==='invoices'?['Overdue']:[]))]:[];
 return`<div class="cd p"><div class="tools"><input class="in" placeholder="Search…" value="${esc(V.q)}" oninput="V.q=this.value;$('#tb').innerHTML=rows('${m}')">
 ${opts.length?`<select class="in" onchange="V.f=this.value;R()"><option value="">All</option>${(V.f&&!opts.includes(V.f)?opts.concat(V.f):opts).map(o=>`<option ${V.f===o?'selected':''}>${esc(o)}</option>`).join('')}</select>`:''}
@@ -169,16 +171,18 @@ function csv(m,data,name){const e=E[m],H=e?e.f.filter(f=>f[2]!=='p').map(f=>f[0]
 const t=[H.join(',')].concat(D.map(r=>H.map(h=>'"'+String(r[h]==null?'':r[h]).replace(/"/g,'""')+'"').join(','))).join('\n');
 try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download=(name||m)+'-'+TD+'.csv';a.click()}catch(x){}log('Exported CSV: '+(name||m))}
 function openForm(m,id){const e=E[m],r=id?DB[m].find(x=>x.id===id):{};
+if(m==='roles'&&r.name==='Owner')return info('Owner role','The Owner always has full access, including order approval.');
 const inp=f=>{const[k,l,t,o]=f,v=r[k]==null?'':r[k];
+if(t==='m'){const has=String(v).split(',').map(x=>x.trim());return PERMS.map(([p,n])=>`<label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--tx);cursor:pointer"><input type="checkbox" name="${k}" value="${p}" ${has.includes(p)||has.includes('all')?'checked':''}> ${n}</label>`).join('')}
 if(t==='s'||t==='c'||t==='r'){const ol=t==='c'?DB.customers.map(c=>c.name):t==='r'?DB.roles.map(x=>x.name):o;return`<select class="in" style="width:100%" name="${k}">${ol.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')}</select>`}
 return`<input class="in" name="${k}" type="${t==='n'?'number':t==='d'?'date':t==='p'?'password':'text'}" value="${t==='p'?'':esc(v)}" ${t==='n'?'min="0"':''} placeholder="${t==='p'&&id?'Ignored when editing':''}" autocomplete="off">`};
 $('#md').innerHTML=`<div class="mod"><form class="cd" onsubmit="return sv(event,'${m}','${id||''}')"><h3>${id?'Edit':'Add'} ${e.t}</h3>${e.f.map(f=>`<label>${f[1]}</label>${inp(f)}`).join('')}<div style="margin-top:14px"><button class="btn">Save</button> <button type="button" class="btn g" onclick="cm()">Cancel</button></div></form></div>`}
-function sv(ev,m,id){ev.preventDefault();const fd=new FormData(ev.target),o={};E[m].f.forEach(f=>{let v=fd.get(f[0]);o[f[0]]=f[2]==='n'?(f[0]==='empties'&&v===''?'':+v):v});
+function sv(ev,m,id){ev.preventDefault();const fd=new FormData(ev.target),o={};E[m].f.forEach(f=>{let v=f[2]==='m'?fd.getAll(f[0]).join(','):fd.get(f[0]);o[f[0]]=f[2]==='n'?(f[0]==='empties'&&v===''?'':+v):v});
 const bad=t=>{alert(t);return false};
 for(const[k,l,t]of E[m].f){if(typeof o[k]==='string')o[k]=o[k].trim();if(k!=='pw'&&k!=='empties'&&k!=='phone'&&(t===undefined||t==='c'||t==='d'||t==='r')&&!o[k])return bad(l+' is required')}
 if(m==='users'){if(!id&&!o.pw)return bad('Password is required');if(DB.users.some(u=>u.username.toLowerCase()===o.username.toLowerCase()&&u.id!==id))return bad('Email already exists');if(!id&&o.pw.length<6)return bad('Password must be at least 6 characters')}
 if(m==='invoices'&&DB.invoices.some(i=>i.invoice===o.invoice&&i.id!==id))return bad('Invoice number already exists');
-if(m==='roles'){const k=o.modules.split(',').map(x=>x.trim()).filter(Boolean);if(o.modules.trim()!=='all'&&(!k.length||k.some(x=>!['customers','orders','stock','invoices','users','roles','audit','settings'].includes(x))))return bad('Modules must be all, or a comma list of: customers, orders, stock, invoices, users, roles, audit, settings')}
+if(m==='roles'&&o.name!=='Owner'){const k=o.modules.split(',');if(!k.some(x=>x&&x!=='approve'))return bad('Tick at least one screen');if(k.includes('approve')&&!k.includes('orders'))return bad('To approve orders, tick Orders also')}
 const old=id?{...DB[m].find(x=>x.id===id)}:null;let notes=[];
 if(m==='roles'){o.name=o.name.trim();if(!o.name||/[\/]/.test(o.name))return bad('Role name is required and cannot contain /');if(DB.roles.some(x=>x.name===o.name&&x.id!==id))return bad('Role name already exists');if(old&&old.name==='Owner'&&(o.name!=='Owner'||o.modules.trim()!=='all'))return bad('The Owner role cannot be changed');if(!old&&o.name==='Owner')return bad('The Owner role already exists');if(old&&old.name!==o.name&&DB.users.some(u=>u.role===old.name))return bad('This role is assigned to users. Change their role first')}
 if(m==='users'&&id===S.id&&(o.role!=='Owner'||o.status!=='Active'))return bad('You cannot remove your own Owner access');
@@ -190,6 +194,7 @@ const changed=!old||old.status!==o.status,more=old&&(old.customer!==o.customer||
 if(changed||old.customer!==o.customer){const c=DB.customers.find(c=>c.name===o.customer);if(!c||c.status!=='Active')return bad('Customer must be Active (not Inactive, On Hold or Blocked)')}
 if(!old&&!['New','Pending Approval'].includes(o.status))return bad('A new order must start as New or Pending Approval');
 if(old&&changed&&!(TR[old.status]||[]).includes(o.status))return bad(`Cannot move an order from ${old.status} to ${o.status}`);
+if(!ok('approve')){if(changed&&o.status==='Approved')return bad('You do not have permission to approve orders');if(more&&['Approved','Dispatched','Delivered'].includes(old.status))return bad('Only a user with approval permission can change the customer or size, or increase the quantity, after approval')}
 if((changed||more)&&['Approved','Dispatched'].includes(o.status)){const c=DB.customers.find(c=>c.name===o.customer),due=owed(o.customer);
 if(c&&c.credit>0&&due>c.credit){const t=`${o.customer} owes ₹${due.toLocaleString('en-IN')}, above the credit limit of ₹${c.credit.toLocaleString('en-IN')}.`;if(S.role!=='Owner')return bad(t+' Only the Owner can allow this order.');if(!confirm(t+' Allow this order anyway?'))return false;over=`Credit limit override for order ${oid}: ${t}`}}
 const r=mv(old,{...o},oid);if(typeof r==='string')return bad(r);notes=r}
