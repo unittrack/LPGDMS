@@ -69,13 +69,19 @@ let DB=emptyDB();
 const save=()=>window.persist?window.persist():Promise.resolve();
 const OS=['New','Pending Approval','Approved','On Hold','Dispatched','Delivered','Cancelled'];
 const TR={'New':['Pending Approval','Cancelled'],'Pending Approval':['Approved','On Hold','Cancelled'],'Approved':['Dispatched','On Hold','Cancelled'],'On Hold':['Pending Approval','Approved','Cancelled'],'Dispatched':['Delivered','Cancelled'],'Delivered':[],'Cancelled':[]};
-function mv(o,from,id){const g=DB.stock.find(s=>s.location==='Godown'&&s.sku===o.sku);
-if(o.status==='Dispatched'){if(!g||g.filled<o.qty)return`Not enough filled ${o.sku} in Godown (available ${g?g.filled:0})`;g.filled-=o.qty;log(`Stock: Godown ${o.sku} filled -${o.qty} (order ${id})`)}
-else if(o.status==='Cancelled'&&from==='Dispatched'&&g){g.filled+=o.qty;log(`Stock: Godown ${o.sku} filled +${o.qty} returned (order ${id})`)}
-else if(o.status==='Delivered'&&g){g.empty+=o.qty;log(`Stock: Godown ${o.sku} empty +${o.qty} collected (order ${id})`)}}
+const eff=o=>!o||!['Dispatched','Delivered'].includes(o.status)?{f:0,e:0}:{f:-o.qty,e:o.status==='Delivered'?+(o.empties===''||o.empties==null?o.qty:o.empties):0};
+/* moves Godown stock from the old order to the new one; returns an error text, or a list of audit notes */
+function mv(old,neu,id){const ch={};[[old,-1],[neu,1]].forEach(([o,k])=>{if(!o)return;const x=eff(o),c=ch[o.sku]||(ch[o.sku]={f:0,e:0});c.f+=k*x.f;c.e+=k*x.e});
+const list=Object.entries(ch).filter(([,c])=>c.f||c.e).map(([sku,c])=>({sku,c,g:DB.stock.find(s=>s.location==='Godown'&&s.sku===sku)}));
+for(const{sku,c,g}of list){if(!g){if(neu)return`Add a Godown stock record for ${sku} first`;continue}
+if(c.f<0&&g.filled+c.f<0)return`Not enough filled ${sku} in Godown (available ${g.filled})`;
+if(c.e<0&&g.empty+c.e<0)return`This would make empty ${sku} stock negative. Check the Godown record`}
+return list.filter(x=>x.g).map(({sku,c,g})=>{g.filled+=c.f;g.empty+=c.e;return`Stock: Godown ${sku} filled ${c.f>0?'+':''}${c.f}, empty ${c.e>0?'+':''}${c.e} (order ${id})`})}
+const owed=name=>DB.invoices.filter(i=>i.customer===name&&i.status==='Unpaid').reduce((a,i)=>a+i.amount,0);
+const newId=p=>p+'-'+Date.now().toString(36).toUpperCase()+Array.from(crypto.getRandomValues(new Uint8Array(3)),b=>(b%36).toString(36)).join('').toUpperCase();
 const E={
 customers:{t:'Customers',i:'🏢',f:[['name','Name'],['category','Category','s',['Manufacturing','Restaurant','Hotel','Catering','Commercial Kitchen','Other']],['phone','Phone'],['credit','Credit limit (₹)','n'],['status','Status','s',['Active','Inactive','On Hold','Blocked']]],st:r=>r.status},
-orders:{t:'Orders',i:'📦',f:[['customer','Customer','c'],['sku','SKU','s',SKUS],['qty','Cylinders','n'],['status','Status','s',OS],['date','Date','d']],st:r=>r.status},
+orders:{t:'Orders',i:'📦',f:[['customer','Customer','c'],['sku','SKU','s',SKUS],['qty','Cylinders','n'],['empties','Empties returned','n'],['status','Status','s',OS],['date','Date','d']],st:r=>r.status},
 stock:{t:'Cylinder stock',i:CYL,f:[['location','Location'],['sku','SKU','s',SKUS],['filled','Filled','n'],['empty','Empty','n'],['min','Min level','n']],st:r=>r.min&&r.filled<r.min?'Low':'OK'},
 invoices:{t:'Invoices',i:'🧾',f:[['invoice','Invoice no.'],['customer','Customer','c'],['amount','Amount (₹)','n'],['due','Due date','d'],['status','Status','s',['Unpaid','Paid']]],st:r=>r.status==='Unpaid'&&r.due<TD?'Overdue':r.status},
 users:{t:'Users',i:'👤',f:[['name','Name'],['username','Email'],['pw','Password (new users only)','p'],['role','Role','r'],['status','Status','s',['Active','Inactive']]],st:r=>r.status},
@@ -125,7 +131,7 @@ return false}
 async function logout(){await log('Logged out');await window.fbLogout()}
 function alerts(){const a=[];DB.invoices.forEach(i=>{if(i.status==='Paid')return;if(i.due<TD)a.push({c:'d',t:`Overdue: ${i.invoice} · ${i.customer} · ₹${i.amount.toLocaleString('en-IN')}`,m:'invoices',f:'Overdue'});else if(i.due<=dd(3))a.push({c:'w',t:`Reminder: ${i.invoice} due ${i.due}`,m:'invoices',f:'Unpaid'})});
 DB.orders.filter(o=>o.status==='Pending Approval').forEach(o=>a.push({c:'w',t:`Order ${o.id} pending approval · ${o.customer}`,m:'orders',f:'Pending Approval'}));
-DB.stock.filter(s=>E.stock.st(s)==='Low').forEach(s=>a.push({c:'d',t:`Low stock: ${s.sku} at ${s.location} (${s.filled} < ${s.min})`,m:'stock',f:'Low'}));return a}
+DB.stock.filter(s=>E.stock.st(s)==='Low').forEach(s=>a.push({c:'d',t:`Low stock: ${s.sku} at ${s.location} (${s.filled} < ${s.min})`,m:'stock',f:'Low'}));return a.filter(x=>ok(x.m))}
 function go(m,f){V={m,q:'',f:f||''};const s=$('.side');if(s)s.classList.remove('o');R();scrollTo(0,0)}
 function R(){theme();if(!S){$('#app').innerHTML='';return login()}
 const al=alerts().length,e=E[V.m],ttl=V.m==='dashboard'?'Dashboard':V.m==='alerts'?'Alerts & reminders':V.m==='audit'?'Audit log':V.m==='settings'?'Settings':e.t;
@@ -166,21 +172,34 @@ const inp=f=>{const[k,l,t,o]=f,v=r[k]==null?'':r[k];
 if(t==='s'||t==='c'||t==='r'){const ol=t==='c'?DB.customers.map(c=>c.name):t==='r'?DB.roles.map(x=>x.name):o;return`<select class="in" style="width:100%" name="${k}">${ol.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')}</select>`}
 return`<input class="in" name="${k}" type="${t==='n'?'number':t==='d'?'date':t==='p'?'password':'text'}" value="${t==='p'?'':esc(v)}" ${t==='n'?'min="0"':''} placeholder="${t==='p'&&id?'Ignored when editing':''}" autocomplete="off">`};
 $('#md').innerHTML=`<div class="mod"><form class="cd" onsubmit="return sv(event,'${m}','${id||''}')"><h3>${id?'Edit':'Add'} ${e.t}</h3>${e.f.map(f=>`<label>${f[1]}</label>${inp(f)}`).join('')}<div style="margin-top:14px"><button class="btn">Save</button> <button type="button" class="btn g" onclick="cm()">Cancel</button></div></form></div>`}
-function sv(ev,m,id){ev.preventDefault();const fd=new FormData(ev.target),o={};E[m].f.forEach(f=>{let v=fd.get(f[0]);o[f[0]]=f[2]==='n'?+v:v});
+function sv(ev,m,id){ev.preventDefault();const fd=new FormData(ev.target),o={};E[m].f.forEach(f=>{let v=fd.get(f[0]);o[f[0]]=f[2]==='n'?(f[0]==='empties'&&v===''?'':+v):v});
 const bad=t=>{info('Please check',t);return false};
 if(m==='users'){if(!id&&!o.pw)return bad('Password is required');if(DB.users.some(u=>u.username.toLowerCase()===o.username.toLowerCase()&&u.id!==id))return bad('Email already exists');if(!id&&o.pw.length<6)return bad('Password must be at least 6 characters')}
 if(m==='invoices'&&DB.invoices.some(i=>i.invoice===o.invoice&&i.id!==id))return bad('Invoice number already exists');
 if(m==='roles'){const k=o.modules.split(',').map(x=>x.trim()).filter(Boolean);if(o.modules.trim()!=='all'&&(!k.length||k.some(x=>!['customers','orders','stock','invoices','users','roles','audit','settings'].includes(x))))return bad('Modules must be all, or a comma list of: customers, orders, stock, invoices, users, roles, audit, settings')}
-if(m==='orders'){if(!(o.qty>0))return bad('Quantity must be more than 0');const old=id&&DB.orders.find(x=>x.id===id);
-if(!old||old.status!==o.status){const c=DB.customers.find(c=>c.name===o.customer);if(!c||c.status!=='Active')return bad('Customer must be Active (not Inactive, On Hold or Blocked)')}
+const old=id?{...DB[m].find(x=>x.id===id)}:null;let notes=[];
+if(m==='roles'){o.name=o.name.trim();if(!o.name||/[\/]/.test(o.name))return bad('Role name is required and cannot contain /');if(DB.roles.some(x=>x.name===o.name&&x.id!==id))return bad('Role name already exists');if(old&&old.name==='Owner'&&(o.name!=='Owner'||o.modules.trim()!=='all'))return bad('The Owner role cannot be changed');if(!old&&o.name==='Owner')return bad('The Owner role already exists');if(old&&old.name!==o.name&&DB.users.some(u=>u.role===old.name))return bad('This role is assigned to users. Change their role first')}
+if(m==='users'&&id===S.id&&(o.role!=='Owner'||o.status!=='Active'))return bad('You cannot remove your own Owner access');
+let over='';
+if(m==='orders'){if(!(Number.isInteger(o.qty)&&o.qty>0))return bad('Quantity must be a whole number above 0');
+if(!id)o.id=newId('O');const oid=id||o.id;
+if(o.status==='Delivered'){if(fd.get('empties')==='')return bad('Enter empties returned (0 if none)');if(!(Number.isInteger(o.empties)&&o.empties>=0))return bad('Empties returned must be 0 or more')}else o.empties='';
+const changed=!old||old.status!==o.status,more=old&&(old.customer!==o.customer||o.qty>old.qty||old.sku!==o.sku);
+if(changed||old.customer!==o.customer){const c=DB.customers.find(c=>c.name===o.customer);if(!c||c.status!=='Active')return bad('Customer must be Active (not Inactive, On Hold or Blocked)')}
 if(!old&&!['New','Pending Approval'].includes(o.status))return bad('A new order must start as New or Pending Approval');
-if(old&&old.status!==o.status){if(!(TR[old.status]||[]).includes(o.status))return bad(`Cannot move an order from ${old.status} to ${o.status}`);const er=mv(o,old.status,id);if(er)return bad(er)}}
+if(old&&changed&&!(TR[old.status]||[]).includes(o.status))return bad(`Cannot move an order from ${old.status} to ${o.status}`);
+if((changed||more)&&['Approved','Dispatched'].includes(o.status)){const c=DB.customers.find(c=>c.name===o.customer),due=owed(o.customer);
+if(c&&c.credit>0&&due>c.credit){const t=`${o.customer} owes ₹${due.toLocaleString('en-IN')}, above the credit limit of ₹${c.credit.toLocaleString('en-IN')}.`;if(S.role!=='Owner')return bad(t+' Only the Owner can allow this order.');if(!confirm(t+' Allow this order anyway?'))return false;over=`Credit limit override for order ${oid}: ${t}`}}
+const r=mv(old,{...o},oid);if(typeof r==='string')return bad(r);notes=r}
 const pwd=o.pw;if(m==='users'){delete o.pw;if(!id){window.fbCreateUser(o.username,pwd).then(uid=>{o.id=uid;DB.users.push(o);log('Created user '+o.username);save();cm();R()}).catch(x=>bad(x.message));return false}}
-if(id){Object.assign(DB[m].find(x=>x.id===id),o);log(`Updated ${m} ${id}`)}else{const p={customers:'C',orders:'O',stock:'S',invoices:'I',users:'U',roles:'R'}[m],n=Math.max(0,...DB[m].map(x=>+x.id.slice(1)))+1;o.id=p+String(n).padStart(3,'0');DB[m].push(o);log(`Created ${m} ${o.id}`)}
+let msg;if(id){Object.assign(DB[m].find(x=>x.id===id),o);msg=`Updated ${m} ${id}`}else{if(!o.id)o.id=newId({customers:'C',orders:'O',stock:'S',invoices:'I',users:'U',roles:'R'}[m]);DB[m].push(o);msg=`Created ${m} ${o.id}`}
+[msg,...notes,over].filter(Boolean).forEach(a=>log(a));
 save();cm();R();return false}
-function del(m,id){$('#md').innerHTML=`<div class="mod"><div class="cd"><h3>Delete ${id}?</h3><p>This cannot be undone. In production, financial and stock records are corrected by reversal instead.</p><button class="btn r" onclick="dl('${m}','${id}')">Delete</button> <button class="btn g" onclick="cm()">Cancel</button></div></div>`}
-function rst(){$('#md').innerHTML=`<div class="mod"><div class="cd"><h3>Reset all demo data?</h3><p>Everything you entered will be erased.</p><button class="btn r" onclick="DB=seed();save();logout()">Yes, reset</button> <button class="btn g" onclick="cm()">Cancel</button></div></div>`}
-function dl(m,id){if(m==='users'&&id===S.id){return info('Blocked','You cannot delete your own account.')}DB[m]=DB[m].filter(x=>x.id!==id);log(`Deleted ${m} ${id}`);save();cm();R()}
+function del(m,id){$('#md').innerHTML=`<div class="mod"><div class="cd"><h3>Delete ${esc(id)}?</h3><p>This cannot be undone.${m==='orders'?' Stock moved by this order will be reversed.':''}</p><button class="btn r" onclick="dl('${m}','${id}')">Delete</button> <button class="btn g" onclick="cm()">Cancel</button></div></div>`}
+function dl(m,id){if(m==='users'&&id===S.id)return info('Blocked','You cannot delete your own account.');const old=DB[m].find(x=>x.id===id);if(!old)return cm();
+if(m==='roles'&&(old.name==='Owner'||DB.users.some(u=>u.role===old.name)))return info('Blocked','This role is the Owner role or is assigned to users.');
+let notes=[];if(m==='orders'){const r=mv(old,null,id);if(typeof r==='string')return info('Blocked',r);notes=r}
+DB[m]=DB[m].filter(x=>x.id!==id);[`Deleted ${m} ${id}`,...notes].forEach(a=>log(a));cm();R()}
 function aud(){const d=DB.audit.map(a=>({time:new Date(a.t).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}),user:a.u,role:a.role,action:a.a}));
 return`<div class="cd p"><div class="tools"><input class="in" placeholder="Search audit…" oninput="V.q=this.value;$('#tb').innerHTML=ar()" value="${esc(V.q)}"><button class="btn g" onclick="csv('x',aud2(),'audit-log')">⬇ CSV</button><button class="btn g" onclick="print()">🖨 Print / Save PDF</button></div><div class="tw"><table><thead><tr><th>Time (IST)</th><th>User</th><th>Role</th><th>Action</th></tr></thead><tbody id="tb">${ar()}</tbody></table></div></div>`}
 const aud2=()=>DB.audit.map(a=>({time:a.t,user:a.u,role:a.role,action:a.a}));
@@ -195,28 +214,41 @@ R();
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import{getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUserWithEmailAndPassword}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import{initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,getDoc,setDoc,deleteDoc,collection,onSnapshot,query,orderBy,limit}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import{initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,getDoc,setDoc,deleteDoc,writeBatch,increment,collection,onSnapshot,query,orderBy,limit}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const cfg={apiKey:"AIzaSyCsQy3f5zARt9FW_1PNmvZuC4iPOJzj1sM",authDomain:"lpgdms.firebaseapp.com",projectId:"lpgdms",storageBucket:"lpgdms.firebasestorage.app",messagingSenderId:"1025952882462",appId:"1:1025952882462:web:e7a454817cc475c6c2b30f"};
 const app=initializeApp(cfg),auth=getAuth(app);
 const db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
 const COLS=['customers','orders','stock','invoices','users','roles'];
-let snap={},unsubs=[],msg='';
+let snap={},unsubs=[],msg='',mods=[];
 const ui=()=>{if(S&&!$('#md').innerHTML)R()};
-window.persist=()=>{const ps=[];
+const fail=e=>{console.warn(e.code,e.message);info('Not saved',e.code==='permission-denied'?'You do not have permission for this change, so it was not saved. Please check the record again.':'The change could not be saved: '+esc(e.message))};
+function syncPerm(){if(!S||S.role!=='Owner')return;const old=snap.perm;if(!old||!DB.roles.length)return;const now={};DB.roles.forEach(r=>now[r.name]=r.modules.replace(/\s/g,''));
+for(const n in now)if(old[n]!==now[n]){old[n]=now[n];setDoc(doc(db,'perm',n),{modules:now[n]}).catch(fail)}
+for(const n in old)if(!(n in now)){delete old[n];deleteDoc(doc(db,'perm',n)).catch(fail)}}
+window.persist=()=>{const ps=[],b=writeBatch(db);let n=0;
 for(const c of COLS){const old=snap[c]||{},ids=new Set();
-for(const r of DB[c]){ids.add(r.id);const j=JSON.stringify(r);if(old[r.id]!==j){old[r.id]=j;ps.push(setDoc(doc(db,c,r.id),r))}}
-for(const id of Object.keys(old))if(!ids.has(id)){delete old[id];ps.push(deleteDoc(doc(db,c,id)))}
+for(const r of DB[c]){ids.add(r.id);const j=JSON.stringify(r);if(old[r.id]===j)continue;
+if(c==='stock'&&old[r.id]){const p=JSON.parse(old[r.id]),d={};for(const k in r)if(r[k]!==p[k])d[k]=(k==='filled'||k==='empty')?increment(r[k]-p[k]):r[k];if(Object.keys(d).length){b.update(doc(db,c,r.id),d);n++}}
+else{b.set(doc(db,c,r.id),r);n++}
+old[r.id]=j}
+for(const id of Object.keys(old))if(!ids.has(id)){delete old[id];b.delete(doc(db,c,id));n++}
 snap[c]=old}
-const sj=JSON.stringify(DB.s);if(snap.s!==sj){snap.s=sj;ps.push(setDoc(doc(db,'settings','main'),DB.s))}
+if(n)ps.push(b.commit());
+const sj=JSON.stringify(DB.s);if(S&&S.role==='Owner'&&snap.s&&snap.s!==sj){snap.s=sj;ps.push(setDoc(doc(db,'settings','main'),DB.s))}
 const a=snap.audit||(snap.audit={});for(const r of DB.audit)if(!a[r.id]){a[r.id]=1;ps.push(setDoc(doc(db,'audit',r.id),r))}
-return Promise.race([Promise.all(ps).catch(e=>console.warn(e.message)),new Promise(r=>setTimeout(r,1500))])};
+syncPerm();
+return Promise.race([Promise.all(ps).catch(fail),new Promise(r=>setTimeout(r,1500))])};
 window.fbLogin=(e,p)=>signInWithEmailAndPassword(auth,e,p).catch(()=>{throw new Error('Invalid email or password')});
 window.fbLogout=()=>signOut(auth);
 window.fbCreateUser=async(e,p)=>{const sec=initializeApp(cfg,'sec'+Date.now()),a=getAuth(sec);const c=await createUserWithEmailAndPassword(a,e,p);await signOut(a);return c.user.uid};
+const can=(...m)=>S.role==='Owner'||mods.includes('all')||m.some(x=>mods.includes(x));
 function listen(){
-COLS.forEach(c=>unsubs.push(onSnapshot(collection(db,c),s=>{DB[c]=s.docs.map(d=>d.data());snap[c]=Object.fromEntries(DB[c].map(r=>[r.id,JSON.stringify(r)]));ui()},e=>console.warn(c,e.message))));
-unsubs.push(onSnapshot(doc(db,'settings','main'),s=>{if(s.exists()){DB.s={...DEF,...s.data()};snap.s=JSON.stringify(DB.s);ui()}}));
-unsubs.push(onSnapshot(query(collection(db,'audit'),orderBy('t','desc'),limit(300)),s=>{DB.audit=s.docs.map(d=>d.data());snap.audit=Object.fromEntries(DB.audit.map(r=>[r.id,1]));ui()},e=>console.warn('audit',e.message)))}
+const need={customers:['customers','orders','invoices'],orders:['orders'],stock:['stock','orders'],invoices:['invoices','orders']};
+const err=c=>e=>console.warn(c,e.message);
+COLS.filter(c=>!need[c]||can(...need[c])).forEach(c=>unsubs.push(onSnapshot(collection(db,c),s=>{DB[c]=s.docs.map(d=>d.data());snap[c]=Object.fromEntries(DB[c].map(r=>[r.id,JSON.stringify(r)]));if(c==='roles')syncPerm();ui()},err(c))));
+unsubs.push(onSnapshot(doc(db,'settings','main'),s=>{if(s.exists()){DB.s={...DEF,...s.data()};snap.s=JSON.stringify(DB.s);ui()}},err('settings')));
+if(S.role==='Owner'){unsubs.push(onSnapshot(collection(db,'perm'),s=>{snap.perm=Object.fromEntries(s.docs.map(d=>[d.id,d.data().modules]));if(DB.roles.length)syncPerm()},err('perm')));
+unsubs.push(onSnapshot(query(collection(db,'audit'),orderBy('t','desc'),limit(300)),s=>{DB.audit=s.docs.map(d=>d.data());snap.audit=Object.fromEntries(DB.audit.map(r=>[r.id,1]));ui()},err('audit')))}}
 onAuthStateChanged(auth,async u=>{
 unsubs.forEach(f=>f());unsubs=[];snap={};
 if(!u){S=null;DB=emptyDB();cm();R();if(msg){const el=$('#le');if(el)el.textContent=msg;msg=''}return}
@@ -229,7 +261,9 @@ for(const r of ROLES0)await setDoc(doc(db,'roles',r.id),r);
 await setDoc(doc(db,'settings','main'),DEF);
 p=await getDoc(doc(db,'users',u.uid))}
 const d=p.data();if(d.status!=='Active')throw new Error('This account is inactive.');
-S={id:u.uid,name:d.name,username:u.email,role:d.role};listen();afterLogin()
-}catch(e){msg=e.message;await signOut(auth)}});
+S={id:u.uid,name:d.name,username:u.email,role:d.role};mods=[];
+if(d.role!=='Owner'){const pm=await getDoc(doc(db,'perm',d.role));if(!pm.exists())throw new Error('Your role is not set up yet. Ask the owner to sign in once.');mods=pm.data().modules.split(',')}
+listen();afterLogin()
+}catch(e){S=null;msg=e.message;await signOut(auth)}});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
