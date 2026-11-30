@@ -72,7 +72,7 @@ const TR={'New':['Pending Approval','Cancelled'],'Pending Approval':['Approved',
 const eff=o=>!o||!['Dispatched','Delivered'].includes(o.status)?{f:0,e:0}:{f:-o.qty,e:o.status==='Delivered'?+(o.empties===''||o.empties==null?o.qty:o.empties):0};
 /* moves Godown stock from the old order to the new one; returns an error text, or a list of audit notes */
 function mv(old,neu,id){const ch={};[[old,-1],[neu,1]].forEach(([o,k])=>{if(!o)return;const x=eff(o),c=ch[o.sku]||(ch[o.sku]={f:0,e:0});c.f+=k*x.f;c.e+=k*x.e});
-const list=Object.entries(ch).filter(([,c])=>c.f||c.e).map(([sku,c])=>({sku,c,g:DB.stock.find(s=>s.location==='Godown'&&s.sku===sku)}));
+const list=Object.entries(ch).filter(([,c])=>c.f||c.e).map(([sku,c])=>({sku,c,g:DB.stock.find(s=>s.location.trim().toLowerCase()==='godown'&&s.sku===sku)}));
 for(const{sku,c,g}of list){if(!g){if(neu)return`Add a Godown stock record for ${sku} first`;continue}
 if(c.f<0&&g.filled+c.f<0)return`Not enough filled ${sku} in Godown (available ${g.filled})`;
 if(c.e<0&&g.empty+c.e<0)return`This would make empty ${sku} stock negative. Check the Godown record`}
@@ -89,7 +89,7 @@ roles:{t:'Roles (RBAC)',i:'🔐',f:[['name','Role name'],['modules','Modules (al
 const NAV=['dashboard','customers','orders','stock','invoices','users','roles','audit','settings'];
 let S=null,V={m:'dashboard',q:'',f:''},DP=null;
 
-const ok=m=>{if(m==='dashboard'||m==='alerts')return 1;const r=DB.roles.find(x=>x.name===S.role);return r&&(r.modules.trim()==='all'||r.modules.split(',').map(x=>x.trim()).includes(m))};
+const ok=m=>{if(m==='dashboard'||m==='alerts')return 1;if(S.role==='Owner')return 1;const r=DB.roles.find(x=>x.name===S.role);return r&&(r.modules.trim()==='all'||r.modules.split(',').map(x=>x.trim()).includes(m))};
 function log(a){DB.audit.unshift({id:Date.now()+'-'+Math.random().toString(36).slice(2,6),t:new Date().toISOString(),u:S?S.username:'-',role:S?S.role:'-',a});return save()}
 function theme(){document.documentElement.dataset.t=L.getItem('dms_theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'glass-dark':'glass-light');document.documentElement.style.setProperty('--ac',DB.s.color)}
 const logoH=()=>DB.s.logo?`<img class="logo" src="${esc(DB.s.logo)}">`:`<span class="logo">🔥</span>`;
@@ -99,7 +99,7 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();DP=e;if(S)R()});
 addEventListener('online',()=>R());addEventListener('offline',()=>R());
 function install(){if(DP){DP.prompt();DP=null;R()}else info('Install app','On iPhone: tap Share → Add to Home Screen. On Android/Chrome: menu → Install app / Add to Home screen. On desktop: use the install icon in the address bar.')}
 function info(t,m){$('#md').innerHTML=`<div class="mod"><div class="cd"><h3>${t}</h3><p>${m}</p><button class="btn" onclick="cm()">OK</button></div></div>`}
-const cm=()=>$('#md').innerHTML='';
+const cm=()=>{$('#md').innerHTML='';if(S)R()};
 const SV=(b,v)=>`<svg viewBox="${v||'0 0 64 64'}">${b}</svg>`;
 const cyl=(id,a,b,d)=>`<defs><linearGradient id="${id}" x1="0" x2="1"><stop offset="0" stop-color="${a}"/><stop offset=".55" stop-color="${b}"/><stop offset="1" stop-color="${d}"/></linearGradient></defs><rect x="19" y="3" width="26" height="15" rx="6" fill="none" stroke="${d}" stroke-width="3.5"/><rect x="29" y="11" width="6" height="9" fill="${a}"/><rect x="24" y="7" width="16" height="4.5" rx="2.2" fill="${d}"/><rect x="21" y="18" width="22" height="6" rx="2.5" fill="${d}"/><path d="M15 40c0-10 7-16 17-16s17 6 17 16v29c0 4-3 7-7 7H22c-4 0-7-3-7-7z" fill="url(#${id})"/><path d="M15 47h34M15 66h34" stroke="${d}" stroke-opacity=".4" stroke-width="2"/><path d="M32 42c5 5 7 9 4 13a5 5 0 0 1-8 0c-3-4-1-8 4-13z" fill="#fff" fill-opacity=".9"/><rect x="21" y="75" width="22" height="4" rx="2" fill="${d}"/>`;
 const orC=id=>cyl(id,'#fdba74','#f97316','#c2410c'),whC=id=>cyl(id,'#ffffff','#e2e8f0','#94a3b8');
@@ -157,23 +157,25 @@ return`<div class="grid">${K.map(k=>`<div class="cd k" onclick="go('${k[2]}','${
 <div class="g2">${ok('orders')?`<div class="cd p"><h3>Orders by status</h3>${donut(od,'orders')}</div>`:''}${ok('stock')?`<div class="cd p"><h3>Filled stock by SKU</h3>${donut(sd,'stock')}</div>`:''}</div>
 <div class="g2">${ok('invoices')?`<div class="cd p"><h3>Unpaid invoices by ageing (count)</h3>${donut(ag,'invoices')}</div>`:''}<div class="cd p"><h3>Alerts</h3>${alerts().slice(0,5).map(a=>`<div class="al ${a.c}" onclick="go('${a.m}','${a.f}')">${esc(a.t)}</div>`).join('')||'All clear ✅'}</div></div>`}
 function alv(){return`<div class="cd p">${alerts().map(a=>`<div class="al ${a.c}" onclick="go('${a.m}','${a.f}')">${esc(a.t)}</div>`).join('')||'No alerts'}</div>`}
-function fr(m){return DB[m].filter(r=>(!V.q||Object.entries(r).filter(x=>x[0]!=='pw').map(x=>x[1]).join(' ').toLowerCase().includes(V.q.toLowerCase()))&&(!V.f||(E[m].st?E[m].st(r):'')===V.f))}
-function rows(m){const e=E[m];return fr(m).map(r=>`<tr>${e.f.filter(f=>f[2]!=='p').map(f=>{const v=r[f[0]];return`<td>${f[2]==='p'?'••••••':f[0]==='status'?bdg(v):esc(v)}</td>`}).join('')}${e.st&&!e.f.some(f=>f[0]==='status')?`<td>${bdg(e.st(r))}</td>`:''}${e.st&&m==='invoices'?'':''}<td><button class="btn s g" onclick="form('${m}','${r.id}')">Edit</button> <button class="btn s r" onclick="del('${m}','${r.id}')">Delete</button></td></tr>`).join('')||`<tr><td colspan="9">No records</td></tr>`}
+const age=x=>x.status!=='Unpaid'?'':x.due>=TD?'Not due':x.due>=dd(-30)?'1–30 days':x.due>=dd(-60)?'31–60 days':'60+ days';
+function fr(m){return DB[m].filter(r=>(!V.q||Object.entries(r).filter(x=>x[0]!=='pw').map(x=>x[1]).join(' ').toLowerCase().includes(V.q.toLowerCase()))&&(!V.f||(E[m].st?E[m].st(r):'')===V.f||(m==='stock'&&r.sku===V.f)||(m==='invoices'&&age(r)===V.f)))}
+function rows(m){const e=E[m];return fr(m).map(r=>`<tr>${e.f.filter(f=>f[2]!=='p').map(f=>{const v=r[f[0]];return`<td>${f[2]==='p'?'••••••':f[0]==='status'?bdg(v):esc(v)}</td>`}).join('')}${e.st&&!e.f.some(f=>f[0]==='status')?`<td>${bdg(e.st(r))}</td>`:''}${e.st&&m==='invoices'?'':''}<td><button class="btn s g" onclick="openForm('${m}','${r.id}')">Edit</button> <button class="btn s r" onclick="del('${m}','${r.id}')">Delete</button></td></tr>`).join('')||`<tr><td colspan="9">No records</td></tr>`}
 function tbl(m){const e=E[m],opts=e.st?[...new Set(DB[m].map(e.st).concat(m==='invoices'?['Overdue']:[]))]:[];
 return`<div class="cd p"><div class="tools"><input class="in" placeholder="Search…" value="${esc(V.q)}" oninput="V.q=this.value;$('#tb').innerHTML=rows('${m}')">
-${opts.length?`<select class="in" onchange="V.f=this.value;R()"><option value="">All</option>${opts.map(o=>`<option ${V.f===o?'selected':''}>${esc(o)}</option>`).join('')}</select>`:''}
-<button class="btn" onclick="form('${m}')">+ Add</button><button class="btn g" onclick="csv('${m}')">⬇ CSV</button><button class="btn g" onclick="print()">🖨 Print / Save PDF</button></div>
+${opts.length?`<select class="in" onchange="V.f=this.value;R()"><option value="">All</option>${(V.f&&!opts.includes(V.f)?opts.concat(V.f):opts).map(o=>`<option ${V.f===o?'selected':''}>${esc(o)}</option>`).join('')}</select>`:''}
+<button class="btn" onclick="openForm('${m}')">+ Add</button><button class="btn g" onclick="csv('${m}')">⬇ CSV</button><button class="btn g" onclick="print()">🖨 Print / Save PDF</button></div>
 <div class="tw"><table><thead><tr>${e.f.filter(f=>f[2]!=='p').map(f=>`<th>${f[1].split(' (')[0]}</th>`).join('')}${e.st&&!e.f.some(f=>f[0]==='status')?'<th>Level</th>':''}<th>Actions</th></tr></thead><tbody id="tb">${rows(m)}</tbody></table></div></div>`}
 function csv(m,data,name){const e=E[m],H=e?e.f.filter(f=>f[2]!=='p').map(f=>f[0]):Object.keys(data[0]||{}),D=data||fr(m);
 const t=[H.join(',')].concat(D.map(r=>H.map(h=>'"'+String(r[h]==null?'':r[h]).replace(/"/g,'""')+'"').join(','))).join('\n');
 try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download=(name||m)+'-'+TD+'.csv';a.click()}catch(x){}log('Exported CSV: '+(name||m))}
-function form(m,id){const e=E[m],r=id?DB[m].find(x=>x.id===id):{};
+function openForm(m,id){const e=E[m],r=id?DB[m].find(x=>x.id===id):{};
 const inp=f=>{const[k,l,t,o]=f,v=r[k]==null?'':r[k];
 if(t==='s'||t==='c'||t==='r'){const ol=t==='c'?DB.customers.map(c=>c.name):t==='r'?DB.roles.map(x=>x.name):o;return`<select class="in" style="width:100%" name="${k}">${ol.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')}</select>`}
 return`<input class="in" name="${k}" type="${t==='n'?'number':t==='d'?'date':t==='p'?'password':'text'}" value="${t==='p'?'':esc(v)}" ${t==='n'?'min="0"':''} placeholder="${t==='p'&&id?'Ignored when editing':''}" autocomplete="off">`};
 $('#md').innerHTML=`<div class="mod"><form class="cd" onsubmit="return sv(event,'${m}','${id||''}')"><h3>${id?'Edit':'Add'} ${e.t}</h3>${e.f.map(f=>`<label>${f[1]}</label>${inp(f)}`).join('')}<div style="margin-top:14px"><button class="btn">Save</button> <button type="button" class="btn g" onclick="cm()">Cancel</button></div></form></div>`}
 function sv(ev,m,id){ev.preventDefault();const fd=new FormData(ev.target),o={};E[m].f.forEach(f=>{let v=fd.get(f[0]);o[f[0]]=f[2]==='n'?(f[0]==='empties'&&v===''?'':+v):v});
-const bad=t=>{info('Please check',t);return false};
+const bad=t=>{alert(t);return false};
+for(const[k,l,t]of E[m].f){if(typeof o[k]==='string')o[k]=o[k].trim();if(k!=='pw'&&k!=='empties'&&k!=='phone'&&(t===undefined||t==='c'||t==='d'||t==='r')&&!o[k])return bad(l+' is required')}
 if(m==='users'){if(!id&&!o.pw)return bad('Password is required');if(DB.users.some(u=>u.username.toLowerCase()===o.username.toLowerCase()&&u.id!==id))return bad('Email already exists');if(!id&&o.pw.length<6)return bad('Password must be at least 6 characters')}
 if(m==='invoices'&&DB.invoices.some(i=>i.invoice===o.invoice&&i.id!==id))return bad('Invoice number already exists');
 if(m==='roles'){const k=o.modules.split(',').map(x=>x.trim()).filter(Boolean);if(o.modules.trim()!=='all'&&(!k.length||k.some(x=>!['customers','orders','stock','invoices','users','roles','audit','settings'].includes(x))))return bad('Modules must be all, or a comma list of: customers, orders, stock, invoices, users, roles, audit, settings')}
