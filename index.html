@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>LPG-DMS</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#2563eb">
+<title>LPG-DMS</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-v2-192.png"><link rel="icon" type="image/png" href="icon-v2-192.png"><meta name="theme-color" content="#2563eb">
 <style>
 :root{--ac:#2563eb;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
@@ -45,7 +45,7 @@ th{color:var(--mu);font-size:12px;text-transform:uppercase}
 .off{background:#f59e0b;color:#111;text-align:center;padding:5px;font-weight:600}
 .lg{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;position:relative;overflow:hidden}
 .lg .cd{width:100%;max-width:380px;padding:26px;position:relative;z-index:2}
-.fl{position:absolute;font-size:38px;opacity:.55;animation:fl 7s ease-in-out infinite}
+.fl{position:absolute;z-index:1;width:clamp(68px,13vw,112px);opacity:.92;animation:fl 7s ease-in-out infinite;filter:drop-shadow(0 6px 10px rgba(0,0,0,.25))}.fl svg{width:100%;height:auto;display:block}.sd{display:none}@media(min-width:760px){.sd{display:block}}
 @keyframes fl{50%{transform:translateY(-26px) rotate(8deg)}}
 .pw{position:relative}.pw button{position:absolute;right:6px;top:4px;background:none;border:0;font-size:18px;cursor:pointer}
 .al{padding:9px 11px;border-left:4px solid #f59e0b;margin:6px 0;border-radius:8px;background:var(--in);cursor:pointer}.al.d{border-color:#dc2626}
@@ -94,7 +94,18 @@ addEventListener('online',()=>R());addEventListener('offline',()=>R());
 function install(){if(DP){DP.prompt();DP=null;R()}else info('Install app','On iPhone: tap Share → Add to Home Screen. On Android/Chrome: menu → Install app / Add to Home screen. On desktop: use the install icon in the address bar.')}
 function info(t,m){$('#md').innerHTML=`<div class="mod"><div class="cd"><h3>${t}</h3><p>${m}</p><button class="btn" onclick="cm()">OK</button></div></div>`}
 const cm=()=>$('#md').innerHTML='';
-function login(){const fl=[CYL.replace('currentColor','#f97316'),'🚚','📊','📍',CYL.replace('currentColor','#e2e8f0'),'📋','💬','⚙️'].map((e,i)=>`<span class="fl" style="left:${(i*13+5)%90}%;top:${(i*29+8)%85}%;animation-delay:${i*.7}s">${e}</span>`).join('');
+const SV=b=>`<svg viewBox="0 0 64 64">${b}</svg>`;
+const cyl=(c,s)=>`<rect x="26" y="3" width="12" height="5" rx="2" fill="${s}"/><rect x="29" y="8" width="6" height="7" fill="${s}"/><path d="M20 28a12 12 0 0 1 24 0v26a5 5 0 0 1-5 5H25a5 5 0 0 1-5-5z" fill="${c}"/><rect x="20" y="33" width="24" height="5" fill="${s}" opacity=".6"/><path d="M32 41c4 4 5 7 3 10a4 4 0 0 1-6 0c-2-3-1-6 3-10z" fill="#fff" opacity=".9"/>`;
+const FLI=[
+[`<rect x="3" y="16" width="34" height="26" rx="4" fill="#fff" fill-opacity=".9" stroke="#38bdf8" stroke-width="2"/><path d="M39 24h11l9 10v8H39z" fill="#38bdf8"/><circle cx="16" cy="45" r="6" fill="#0ea5e9" stroke="#fff" stroke-width="2"/><circle cx="48" cy="45" r="6" fill="#0ea5e9" stroke="#fff" stroke-width="2"/>`,'left:4%;top:5%',0],
+[`<rect x="4" y="8" width="56" height="44" rx="7" fill="#38bdf8" fill-opacity=".3" stroke="#38bdf8" stroke-width="2"/><rect x="12" y="34" width="6" height="12" rx="1" fill="#fb923c"/><rect x="22" y="28" width="6" height="18" rx="1" fill="#fb923c"/><rect x="32" y="32" width="6" height="14" rx="1" fill="#22d3ee"/><circle cx="49" cy="28" r="7" fill="none" stroke="#fb923c" stroke-width="4" stroke-dasharray="26 18"/><path d="M10 26l10-8 8 5 12-10" fill="none" stroke="#0ea5e9" stroke-width="2.5" stroke-linecap="round"/>`,'right:4%;top:4%',0],
+[`<rect x="4" y="8" width="40" height="28" rx="7" fill="#38bdf8" fill-opacity=".5" stroke="#38bdf8" stroke-width="2"/><path d="M12 36l-2 10 12-10z" fill="#38bdf8"/><path d="M12 18h24M12 26h16" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="50" cy="44" r="11" fill="#fb923c"/><circle cx="50" cy="41" r="4" fill="#fff"/><path d="M42 52a8 6 0 0 1 16 0z" fill="#fff"/>`,'left:5%;bottom:4%',0],
+[`<circle cx="24" cy="38" r="14" fill="none" stroke="#38bdf8" stroke-width="7" stroke-dasharray="5.5 5.5"/><circle cx="24" cy="38" r="11" fill="#38bdf8" fill-opacity=".4" stroke="#38bdf8" stroke-width="2"/><circle cx="24" cy="38" r="4" fill="#fff"/><circle cx="46" cy="16" r="8" fill="none" stroke="#fb923c" stroke-width="5" stroke-dasharray="4 4"/><circle cx="46" cy="16" r="6" fill="#fb923c" fill-opacity=".45" stroke="#fb923c" stroke-width="1.5"/>`,'right:5%;bottom:4%',0],
+[`<path d="M32 3C21 3 14 11 14 21c0 13 18 34 18 34s18-21 18-34C50 11 43 3 32 3z" fill="#fb923c"/><circle cx="32" cy="21" r="7" fill="#fff"/><ellipse cx="32" cy="58" rx="13" ry="3" fill="#fb923c" opacity=".35"/>`,'left:7%;top:38%',1],
+[cyl('#f97316','#c2410c'),'right:7%;top:35%',1],
+[`<rect x="10" y="8" width="44" height="52" rx="7" fill="#38bdf8" fill-opacity=".3" stroke="#38bdf8" stroke-width="2"/><rect x="22" y="3" width="20" height="9" rx="3" fill="#64748b"/><path d="M18 26l3 3 6-6M18 38l3 3 6-6M18 50l3 3 6-6" fill="none" stroke="#22c55e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 26h14M32 38h14M32 50h14" stroke="#0ea5e9" stroke-width="3" stroke-linecap="round"/>`,'right:8%;top:65%',1],
+[cyl('#cbd5e1','#64748b'),'left:8%;top:64%',1]];
+function login(){const fl=FLI.map((x,i)=>`<span class="fl${x[2]?' sd':''}" style="${x[1]};animation-delay:${i*.7}s">${SV(x[0])}</span>`).join('');
 $('#app').innerHTML=`<div class="lg">${fl}<form class="cd" autocomplete="off" onsubmit="return doLogin(event)"><div style="text-align:center">${logoH()}<h2 style="margin:8px 0 0">${esc(DB.s.name)}</h2><div style="color:var(--mu)">${esc(DB.s.tag)}</div></div>
 <label>Email</label><input class="in" id="lu" type="email" autocomplete="off" autocapitalize="none"><label>Password</label><div class="pw"><input class="in" id="lp" type="password" autocomplete="new-password"><button type="button" onclick="eye()" id="ey">👁</button></div>
 <div id="le" style="color:#dc2626;min-height:20px;margin:6px 0"></div><button class="btn" style="width:100%">Sign in</button>
