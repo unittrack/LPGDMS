@@ -53,13 +53,16 @@ th{color:var(--mu);font-size:12px;text-transform:uppercase}
 .bell em{position:absolute;top:-4px;right:-6px;background:#dc2626;color:#fff;border-radius:10px;font:700 11px sans-serif;padding:1px 5px}
 .logo{width:38px;height:38px;border-radius:10px;object-fit:cover;background:var(--ac);display:inline-flex;align-items:center;justify-content:center;font-size:20px}
 @media(max-width:860px){.side{transform:translateX(-120%);transition:.2s}.side.o{transform:none}.main{margin-left:0;padding:0 10px 24px}.hm{display:inline-block}}
+
+.toast{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:12px 16px;border-radius:12px;z-index:60;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer;max-width:92vw}
 @media print{.side,.top,.tools,.btn,.off{display:none!important}.main{margin:0}body{background:#fff;color:#000}}
 </style></head><body>
 <div id="app"></div><div id="md"></div>
 <script>
 const $=s=>document.querySelector(s),L=localStorage;
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const ist=t=>new Date(t).toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'}),TD=ist(Date.now()),dd=n=>ist(Date.now()+n*864e5);
+const ist=t=>new Date(t).toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'}),dd=n=>ist(Date.now()+n*864e5);
+let TD=ist(Date.now()),FRESH=0;/* TD is refreshed on every render, so "today" stays right after midnight */
 const CYL='<svg width="1em" height="1em" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-.12em"><rect x="8.5" y="1" width="7" height="3" rx="1"/><rect x="10.5" y="4" width="3" height="2.5"/><path d="M7 11a5 5 0 0 1 10 0v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z"/></svg>';
 const SKUS=['19 kg','33 kg','47.5 kg','425 kg'];
 const DEF={name:'Your Dealership',tag:'Commercial LPG Distribution',color:'#2563eb',logo:''};
@@ -70,22 +73,34 @@ const save=()=>window.persist?window.persist():Promise.resolve();
 const OS=['New','Pending Approval','Approved','On Hold','Dispatched','Delivered','Cancelled'];
 const TR={'New':['Pending Approval','Cancelled'],'Pending Approval':['Approved','On Hold','Cancelled'],'Approved':['Dispatched','On Hold','Cancelled'],'On Hold':['Pending Approval','Approved','Cancelled'],'Dispatched':['Delivered','Cancelled'],'Delivered':[],'Cancelled':[]};
 const eff=o=>!o||!['Dispatched','Delivered'].includes(o.status)?{f:0,e:0}:{f:-o.qty,e:o.status==='Delivered'?+(o.empties===''||o.empties==null?o.qty:o.empties):0};
-/* moves Godown stock from the old order to the new one; returns an error text, or a list of audit notes */
-function mv(old,neu,id){const ch={};[[old,-1],[neu,1]].forEach(([o,k])=>{if(!o)return;const x=eff(o),c=ch[o.sku]||(ch[o.sku]={f:0,e:0});c.f+=k*x.f;c.e+=k*x.e});
-const list=Object.entries(ch).filter(([,c])=>c.f||c.e).map(([sku,c])=>({sku,c,g:DB.stock.find(s=>s.location.trim().toLowerCase()==='godown'&&s.sku===sku)}));
-for(const{sku,c,g}of list){if(!g){if(neu)return`Add a Godown stock record for ${sku} first`;continue}
-if(c.f<0&&g.filled+c.f<0)return`Not enough filled ${sku} in Godown (available ${g.filled})`;
-if(c.e<0&&g.empty+c.e<0)return`This would make empty ${sku} stock negative. Check the Godown record`}
-return list.filter(x=>x.g).map(({sku,c,g})=>{g.filled+=c.f;g.empty+=c.e;return`Stock: Godown ${sku} filled ${c.f>0?'+':''}${c.f}, empty ${c.e>0?'+':''}${c.e} (order ${id})`})}
-const owed=name=>DB.invoices.filter(i=>i.customer===name&&i.status==='Unpaid').reduce((a,i)=>a+i.amount,0);
+const lc=s=>String(s==null?'':s).trim().toLowerCase();
+const stk=(loc,sku)=>DB.stock.find(s=>lc(s.location)===lc(loc)&&s.sku===sku);
+const locs=()=>[...new Set(DB.stock.map(s=>String(s.location||'').trim()).filter(Boolean))].sort();
+/* moves stock at the order's "From location" (old orders saved without one use "Godown"); returns an error text, or a list of audit notes */
+function mv(old,neu,id){const ch={};[[old,-1],[neu,1]].forEach(([o,k])=>{if(!o)return;const x=eff(o);if(!x.f&&!x.e)return;const loc=String(o.loc||'Godown').trim(),key=lc(loc)+'|'+o.sku,c=ch[key]||(ch[key]={loc,sku:o.sku,f:0,e:0,n:0});c.f+=k*x.f;c.e+=k*x.e;if(k>0)c.n=1});
+const list=Object.values(ch).filter(c=>c.f||c.e).map(c=>({...c,g:stk(c.loc,c.sku)}));
+for(const{loc,sku,f,e,n,g}of list){if(!g){if(n)return`There is no ${sku} stock record at "${loc}". Add it under Cylinder stock first`;continue}
+if(f<0&&g.filled+f<0)return`Not enough filled ${sku} at ${g.location} (available ${g.filled})`;
+if(e<0&&g.empty+e<0)return`This would make empty ${sku} stock at ${g.location} negative. Check the stock record`}
+return list.filter(x=>x.g).map(({sku,f,e,g})=>{g.filled+=f;g.empty+=e;return`Stock: ${g.location} ${sku} filled ${f>0?'+':''}${f}, empty ${e>0?'+':''}${e} (order ${id})`})}
+/* orders and invoices link to customers by ID (cid); old records without cid fall back to the name */
+const cOf=r=>r&&(r.cid?DB.customers.find(c=>c.id===r.cid):DB.customers.find(c=>c.name===r.customer));
+const cn=r=>{const c=cOf(r);return c?c.name:(r&&r.customer)||''};
+const linked=(r,c)=>r.cid?r.cid===c.id:r.customer===c.name;
+const owed=c=>DB.invoices.filter(i=>i.status==='Unpaid'&&linked(i,c)).reduce((a,i)=>a+(+i.amount||0),0);
 const newId=p=>p+'-'+Date.now().toString(36).toUpperCase()+Array.from(crypto.getRandomValues(new Uint8Array(3)),b=>(b%36).toString(36)).join('').toUpperCase();
+/* field = [key, label, type, options, flags]; flags: o = optional, x = hidden in the table (still in the form) */
+const SLOTS=['','Morning (9–12)','Afternoon (12–4)','Evening (4–8)'];
 const E={
-customers:{t:'Customers',i:'🏢',f:[['name','Name'],['category','Category','s',['Manufacturing','Restaurant','Hotel','Catering','Commercial Kitchen','Other']],['phone','Phone'],['credit','Credit limit (₹)','n'],['status','Status','s',['Active','Inactive','On Hold','Blocked']]],st:r=>r.status},
-orders:{t:'Orders',i:'📦',f:[['customer','Customer','c'],['sku','SKU','s',SKUS],['qty','Cylinders','n'],['empties','Empties returned','n'],['status','Status','s',OS],['date','Date','d']],st:r=>r.status},
-stock:{t:'Cylinder stock',i:CYL,f:[['location','Location'],['sku','SKU','s',SKUS],['filled','Filled','n'],['empty','Empty','n'],['min','Min level','n']],st:r=>r.min&&r.filled<r.min?'Low':'OK'},
-invoices:{t:'Invoices',i:'🧾',f:[['invoice','Invoice no.'],['customer','Customer','c'],['amount','Amount (₹)','n'],['due','Due date','d'],['status','Status','s',['Unpaid','Paid']]],st:r=>r.status==='Unpaid'&&r.due<TD?'Overdue':r.status},
-users:{t:'Users',i:'👤',f:[['name','Name'],['username','Email'],['pw','Password (new users only)','p'],['role','Role','r'],['status','Status','s',['Active','Inactive']]],st:r=>r.status},
-roles:{t:'Roles (RBAC)',i:'🔐',f:[['name','Role name'],['modules','Permissions','m']]}};
+customers:{t:'Customers',s:'customer',i:'🏢',f:[['name','Name'],['category','Category','s',['Manufacturing','Restaurant','Hotel','Catering','Commercial Kitchen','Other']],['phone','Phone','','','o'],['address','Delivery address','','','ox'],['credit','Credit limit (₹, 0 = no limit)','n'],['status','Status','s',['Active','Inactive','On Hold','Blocked']]],st:r=>r.status},
+orders:{t:'Orders',s:'order',i:'📦',f:[['cid','Customer','c'],['src','Source','s',['App','WhatsApp','Phone call','Walk-in']],['sku','SKU','s',SKUS],['qty','Cylinders','n'],['loc','From location','l','','o'],['status','Status','s',OS],['empties','Empties returned (on delivery)','n'],['date','Order date','d'],['need','Required date','d','','o'],['slot','Time slot','s',SLOTS,'x'],['addr','Delivery address','','','ox'],['expEmpt','Empties to collect','n','','x'],['remarks','Remarks','','','ox']],st:r=>r.status},
+stock:{t:'Cylinder stock',s:'stock record',i:CYL,f:[['location','Location'],['sku','SKU','s',SKUS],['filled','Filled','n'],['empty','Empty','n'],['min','Min level','n']],st:r=>r.min&&r.filled<r.min?'Low':'OK'},
+invoices:{t:'Invoices',s:'invoice',i:'🧾',f:[['invoice','Invoice no.'],['cid','Customer','c'],['amount','Amount (₹)','n'],['due','Due date','d'],['status','Status','s',['Unpaid','Paid']]],st:r=>r.status==='Unpaid'&&r.due<TD?'Overdue':r.status},
+users:{t:'Users',s:'user',i:'👤',f:[['name','Name'],['username','Email'],['pw','Password (new users only)','p'],['role','Role','r'],['status','Status','s',['Active','Inactive']]],st:r=>r.status},
+roles:{t:'Roles (RBAC)',s:'role',i:'🔐',f:[['name','Role name'],['modules','Permissions','m']]}};
+const hasF=(f,x)=>String(f[4]||'').includes(x),vis=f=>f[2]!=='p'&&!hasF(f,'x');
+const req=f=>!hasF(f,'o')&&!['n','p','m','s','l'].includes(f[2]);
+const canDel=m=>!['orders','customers'].includes(m)||S.role==='Owner';
 const PERMS=[['customers','Customers'],['orders','Orders'],['stock','Cylinder stock'],['invoices','Invoices'],['approve','Approve orders']];
 const permText=v=>v==='all'?'All (full access)':String(v||'').split(',').map(x=>x.trim()).map(x=>(PERMS.find(p=>p[0]===x)||[x,x])[1]).join(', ');
 const NAV=['dashboard','customers','orders','stock','invoices','users','roles','audit','settings'];
@@ -123,26 +138,31 @@ const fl=FLI.map(mk).join('');
 $('#app').innerHTML=`<div class="lg"><div class="wrp">${fl}<form class="cd" autocomplete="off" onsubmit="return doLogin(event)"><div style="text-align:center">${logoH()}<h2 style="margin:8px 0 0">${esc(DB.s.name)}</h2><div style="color:var(--mu)">${esc(DB.s.tag)}</div></div>
 <label>Email</label><input class="in" id="lu" type="email" autocomplete="off" autocapitalize="none"><label>Password</label><div class="pw"><input class="in" id="lp" type="password" autocomplete="new-password"><button type="button" onclick="eye()" id="ey">👁</button></div>
 <div id="le" style="color:#dc2626;min-height:20px;margin:6px 0"></div><button class="btn" style="width:100%">Sign in</button>
+<div style="text-align:right;margin-top:10px"><a href="#" onclick="return forgot()" style="color:var(--ac);font-size:13px">Forgot password?</a></div>
 </form></div></div>`}
+function forgot(){const e=$('#lu').value.trim();if(!e){$('#le').textContent='Type your email above first';return false}
+$('#le').textContent='Sending…';window.fbReset(e).then(()=>$('#le').textContent='If this email has a login, a reset link has been sent to it.').catch(x=>$('#le').textContent=x.message);return false}
+function resetPw(e){window.fbReset(e).then(()=>alert('Password reset email sent to '+e)).catch(x=>alert(x.message))}
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;d.onclick=()=>{d.remove();go('orders','Pending Approval')};document.body.appendChild(d);try{navigator.vibrate&&navigator.vibrate(200)}catch(x){}setTimeout(()=>d.remove(),8000)}
 function eye(){const p=$('#lp');p.type=p.type==='password'?'text':'password';$('#ey').textContent=p.type==='password'?'👁':'🙈'}
-function doLogin(e){e.preventDefault();$('#le').textContent='Signing in…';window.fbLogin($('#lu').value.trim(),$('#lp').value).catch(x=>{$('#le').textContent=x.message});return false}
-function afterLogin(){log('Logged in');V={m:'dashboard',q:'',f:''};R();
+function doLogin(e){e.preventDefault();FRESH=1;$('#le').textContent='Signing in…';window.fbLogin($('#lu').value.trim(),$('#lp').value).catch(x=>{$('#le').textContent=x.message});return false}
+function afterLogin(){if(FRESH)log('Logged in');FRESH=0;V={m:'dashboard',q:'',f:''};R();
 let first=1;try{first=!L.getItem('dms_inst');L.setItem('dms_inst','1')}catch(x){}
 if(first)$('#md').innerHTML=`<div class="mod"><div class="cd"><h3>📲 Install this app</h3><p>Add it to your home screen for quick access and offline use.</p><button class="btn" onclick="cm();install()">Install</button> <button class="btn g" onclick="cm()">Later</button></div></div>`;
 return false}
 async function logout(){await log('Logged out');await window.fbLogout()}
-function alerts(){const a=[];DB.invoices.forEach(i=>{if(i.status==='Paid')return;if(i.due<TD)a.push({c:'d',t:`Overdue: ${i.invoice} · ${i.customer} · ₹${i.amount.toLocaleString('en-IN')}`,m:'invoices',f:'Overdue'});else if(i.due<=dd(3))a.push({c:'w',t:`Reminder: ${i.invoice} due ${i.due}`,m:'invoices',f:'Unpaid'})});
-DB.orders.filter(o=>o.status==='Pending Approval').forEach(o=>a.push({c:'w',t:`Order ${o.id} pending approval · ${o.customer}`,m:'orders',f:'Pending Approval'}));
+function alerts(){const a=[];DB.invoices.forEach(i=>{if(i.status==='Paid')return;if(i.due<TD)a.push({c:'d',t:`Overdue: ${i.invoice} · ${cn(i)} · ₹${(+i.amount||0).toLocaleString('en-IN')}`,m:'invoices',f:'Overdue'});else if(i.due<=dd(3))a.push({c:'w',t:`Reminder: ${i.invoice} due ${i.due}`,m:'invoices',f:'Unpaid'})});
+DB.orders.filter(o=>o.status==='Pending Approval').forEach(o=>{const h=o.ct?Math.floor((Date.now()-new Date(o.ct))/36e5):0;a.push({c:h>=2?'d':'w',t:`Order ${o.id} pending approval${h>=2?` for ${h} hours`:''} · ${cn(o)}${o.src==='WhatsApp'?' · WhatsApp':''}`,m:'orders',f:'Pending Approval'})});
 DB.stock.filter(s=>E.stock.st(s)==='Low').forEach(s=>a.push({c:'d',t:`Low stock: ${s.sku} at ${s.location} (${s.filled} < ${s.min})`,m:'stock',f:'Low'}));return a.filter(x=>ok(x.m))}
 function go(m,f){V={m,q:'',f:f||''};const s=$('.side');if(s)s.classList.remove('o');R();scrollTo(0,0)}
 function R(){theme();if(!S){$('#app').innerHTML='';return login()}
+TD=ist(Date.now());if(!ok(V.m))V={m:'dashboard',q:'',f:''};
 const al=alerts().length,e=E[V.m],ttl=V.m==='dashboard'?'Dashboard':V.m==='alerts'?'Alerts & reminders':V.m==='audit'?'Audit log':V.m==='settings'?'Settings':e.t;
-if(!ok(V.m))V.m='dashboard';
 $('#app').innerHTML=`${navigator.onLine?'':'<div class="off">Offline – changes are saved on this device</div>'}
 <aside class="side cd"><div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">${logoH()}<b>${esc(DB.s.name)}</b></div>
 ${NAV.filter(ok).map(m=>`<div class="nav ${V.m===m?'on':''}" onclick="go('${m}')">${m==='dashboard'?'📊 Dashboard':m==='audit'?'📜 Audit log':m==='settings'?'⚙️ Settings':E[m].i+' '+E[m].t}</div>`).join('')}</aside>
 <div class="main"><div class="top cd"><button class="btn g hm" onclick="$('.side').classList.toggle('o')">☰</button><h2>${ttl}</h2>
-<select class="in" onchange="L.setItem('dms_theme',this.value);R()">${[['glass-light','Glass Light'],['glass-dark','Glass Dark'],['neu-light','Neumorphic Light'],['neu-dark','Neumorphic Dark']].map(t=>`<option value="${t[0]}" ${(L.getItem('dms_theme')||'glass-light')===t[0]?'selected':''}>${t[1]}</option>`).join('')}</select>
+<select class="in" onchange="L.setItem('dms_theme',this.value);R()">${[['glass-light','Glass Light'],['glass-dark','Glass Dark'],['neu-light','Neumorphic Light'],['neu-dark','Neumorphic Dark']].map(t=>`<option value="${t[0]}" ${document.documentElement.dataset.t===t[0]?'selected':''}>${t[1]}</option>`).join('')}</select>
 ${DP?'<button class="btn s" onclick="install()">Install app</button>':''}
 <button class="bell" onclick="go('alerts')">🔔${al?`<em class="bl">${al}</em>`:''}</button><span>${esc(S.name)} <span class="bd">${esc(S.role)}</span></span><button class="btn g s" onclick="logout()">Logout</button></div>
 <div id="v">${V.m==='dashboard'?dash():V.m==='alerts'?alv():V.m==='audit'?aud():V.m==='settings'?sett():tbl(V.m)}</div></div>`}
@@ -151,7 +171,7 @@ function donut(d,m){const t=d.reduce((a,x)=>a+x.v,0)||1;let acc=0;const c=d.map(
 return`<div class="dn"><svg width="170" height="170" viewBox="0 0 42 42">${c}<text x="21" y="22.5" text-anchor="middle" font-size="7" font-weight="700" fill="currentColor">${t===1&&!d.some(x=>x.v)?0:t}</text></svg><div class="leg">${d.map(x=>`<div onclick="go('${m}','${x.l}')"><i style="background:${x.c}"></i>${x.l} <b>${x.v}</b></div>`).join('')}</div></div>`}
 const PAL=['#2563eb','#f59e0b','#16a34a','#dc2626','#8b5cf6','#06b6d4','#64748b'];
 function dash(){const ov=DB.invoices.filter(i=>E.invoices.st(i)==='Overdue'),out=DB.invoices.filter(i=>i.status==='Unpaid').reduce((a,i)=>a+i.amount,0);
-const K=[['Active customers',DB.customers.filter(c=>c.status==='Active').length,'customers','Active'],['Pending approval',DB.orders.filter(o=>o.status==='Pending Approval').length,'orders','Pending Approval',1],['Overdue invoices',ov.length,'invoices','Overdue',1],['Outstanding','₹'+out.toLocaleString('en-IN'),'invoices','Unpaid'],['Low stock items',DB.stock.filter(s=>E.stock.st(s)==='Low').length,'stock','Low',1],['Delivered orders',DB.orders.filter(o=>o.status==='Delivered').length,'orders','Delivered']].filter(k=>ok(k[2]));
+const K=[['Active customers',DB.customers.filter(c=>c.status==='Active').length,'customers','Active'],['Pending approval',DB.orders.filter(o=>o.status==='Pending Approval').length,'orders','Pending Approval',1],['Overdue invoices',ov.length,'invoices','Overdue',1],['Outstanding','₹'+out.toLocaleString('en-IN'),'invoices','Outstanding'],['Low stock items',DB.stock.filter(s=>E.stock.st(s)==='Low').length,'stock','Low',1],['Delivered orders',DB.orders.filter(o=>o.status==='Delivered').length,'orders','Delivered'],['WhatsApp orders today',DB.orders.filter(o=>o.src==='WhatsApp'&&o.date===TD).length,'orders','WhatsApp today']].filter(k=>ok(k[2]));
 const od=OS.map((s,i)=>({l:s,v:DB.orders.filter(o=>o.status===s).length,c:PAL[i]})).filter(x=>x.v);
 const sd=SKUS.map((s,i)=>({l:s,v:DB.stock.filter(x=>x.sku===s).reduce((a,x)=>a+x.filled,0),c:PAL[i]}));
 const ag=[['Not due',x=>x.due>=TD],['1–30 days',x=>x.due<TD&&x.due>=dd(-30)],['31–60 days',x=>x.due<dd(-30)&&x.due>=dd(-60)],['60+ days',x=>x.due<dd(-60)]].map((a,i)=>({l:a[0],v:DB.invoices.filter(x=>x.status==='Unpaid'&&a[1](x)).length,c:PAL[i+2]}));
@@ -160,51 +180,76 @@ return`<div class="grid">${K.map(k=>`<div class="cd k" onclick="go('${k[2]}','${
 <div class="g2">${ok('invoices')?`<div class="cd p"><h3>Unpaid invoices by ageing (count)</h3>${donut(ag,'invoices')}</div>`:''}<div class="cd p"><h3>Alerts</h3>${alerts().slice(0,5).map(a=>`<div class="al ${a.c}" onclick="go('${a.m}','${a.f}')">${esc(a.t)}</div>`).join('')||'All clear ✅'}</div></div>`}
 function alv(){return`<div class="cd p">${alerts().map(a=>`<div class="al ${a.c}" onclick="go('${a.m}','${a.f}')">${esc(a.t)}</div>`).join('')||'No alerts'}</div>`}
 const age=x=>x.status!=='Unpaid'?'':x.due>=TD?'Not due':x.due>=dd(-30)?'1–30 days':x.due>=dd(-60)?'31–60 days':'60+ days';
-function fr(m){return DB[m].filter(r=>(!V.q||Object.entries(r).filter(x=>x[0]!=='pw').map(x=>x[1]).join(' ').toLowerCase().includes(V.q.toLowerCase()))&&(!V.f||(E[m].st?E[m].st(r):'')===V.f||(m==='stock'&&r.sku===V.f)||(m==='invoices'&&age(r)===V.f)))}
-function rows(m){const e=E[m];return fr(m).map(r=>`<tr>${e.f.filter(f=>f[2]!=='p').map(f=>{const v=r[f[0]];return`<td>${f[2]==='p'?'••••••':f[0]==='status'?bdg(v):f[2]==='m'?esc(permText(v)):esc(v)}</td>`}).join('')}${e.st&&!e.f.some(f=>f[0]==='status')?`<td>${bdg(e.st(r))}</td>`:''}${e.st&&m==='invoices'?'':''}<td><button class="btn s g" onclick="openForm('${m}','${r.id}')">Edit</button> <button class="btn s r" onclick="del('${m}','${r.id}')">Delete</button></td></tr>`).join('')||`<tr><td colspan="9">No records</td></tr>`}
-function tbl(m){const e=E[m],opts=e.st?[...new Set(DB[m].map(e.st).concat(m==='invoices'?['Overdue']:[]))]:[];
+function fr(m){const q=V.q.toLowerCase(),f=V.f;return DB[m].filter(r=>{if(m==='users'&&r.status==='Removed')return false;
+if(q&&!Object.entries(r).filter(x=>x[0]!=='pw').map(x=>x[1]).concat(m==='orders'||m==='invoices'?cn(r):[]).join(' ').toLowerCase().includes(q))return false;
+return!f||(E[m].st?E[m].st(r):'')===f||(m==='stock'&&r.sku===f)||(m==='invoices'&&(age(r)===f||(f==='Outstanding'&&r.status==='Unpaid')))||(m==='orders'&&(r.src===f||(f==='WhatsApp today'&&r.src==='WhatsApp'&&r.date===TD)))})}
+function rows(m){const e=E[m];return fr(m).map(r=>`<tr>${e.f.filter(vis).map(f=>{const v=r[f[0]];return`<td>${f[0]==='status'?bdg(v):f[2]==='m'?esc(permText(v)):f[2]==='c'?esc(cn(r)):esc(v)}</td>`}).join('')}${e.st&&!e.f.some(f=>f[0]==='status')?`<td>${bdg(e.st(r))}</td>`:''}<td><button class="btn s g" onclick="openForm('${m}','${esc(r.id)}')">Edit</button>${canDel(m)?` <button class="btn s r" onclick="del('${m}','${esc(r.id)}')">${m==='users'?'Remove':'Delete'}</button>`:''}</td></tr>`).join('')||`<tr><td colspan="12">No records</td></tr>`}
+function tbl(m){const e=E[m],opts=e.st?[...new Set(DB[m].map(e.st).concat(m==='invoices'?['Overdue','Outstanding']:[]))].filter(x=>x!=='Removed'):[];
 return`<div class="cd p"><div class="tools"><input class="in" placeholder="Search…" value="${esc(V.q)}" oninput="V.q=this.value;$('#tb').innerHTML=rows('${m}')">
 ${opts.length?`<select class="in" onchange="V.f=this.value;R()"><option value="">All</option>${(V.f&&!opts.includes(V.f)?opts.concat(V.f):opts).map(o=>`<option ${V.f===o?'selected':''}>${esc(o)}</option>`).join('')}</select>`:''}
 <button class="btn" onclick="openForm('${m}')">+ Add</button><button class="btn g" onclick="csv('${m}')">⬇ CSV</button><button class="btn g" onclick="print()">🖨 Print / Save PDF</button></div>
-<div class="tw"><table><thead><tr>${e.f.filter(f=>f[2]!=='p').map(f=>`<th>${f[1].split(' (')[0]}</th>`).join('')}${e.st&&!e.f.some(f=>f[0]==='status')?'<th>Level</th>':''}<th>Actions</th></tr></thead><tbody id="tb">${rows(m)}</tbody></table></div></div>`}
-function csv(m,data,name){const e=E[m],H=e?e.f.filter(f=>f[2]!=='p').map(f=>f[0]):Object.keys(data[0]||{}),D=data||fr(m);
-const t=[H.join(',')].concat(D.map(r=>H.map(h=>'"'+String(r[h]==null?'':r[h]).replace(/"/g,'""')+'"').join(','))).join('\n');
+<div class="tw"><table><thead><tr>${e.f.filter(vis).map(f=>`<th>${f[1].split(' (')[0]}</th>`).join('')}${e.st&&!e.f.some(f=>f[0]==='status')?'<th>Level</th>':''}<th>Actions</th></tr></thead><tbody id="tb">${rows(m)}</tbody></table></div></div>`}
+function csv(m,data,name){const e=E[m],F=e?e.f.filter(f=>f[2]!=='p'):null,H=F?F.map(f=>f[2]==='c'?'customer':f[0]):Object.keys(data[0]||{}),D=data||fr(m);
+const val=(r,i)=>F?(F[i][2]==='c'?cn(r):r[F[i][0]]):r[H[i]];
+const t=[H.join(',')].concat(D.map(r=>H.map((h,i)=>{const v=val(r,i);return'"'+String(v==null?'':v).replace(/"/g,'""')+'"'}).join(','))).join('\n');
 try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download=(name||m)+'-'+TD+'.csv';a.click()}catch(x){}log('Exported CSV: '+(name||m))}
-function openForm(m,id){const e=E[m],r=id?DB[m].find(x=>x.id===id):{};
+const sel=(k,ops,v)=>`<select class="in" style="width:100%" name="${k}">${ops.map(([a,b])=>`<option value="${esc(a)}" ${String(a)===String(v)?'selected':''}>${esc(b)}</option>`).join('')}</select>`;
+function openForm(m,id){const e=E[m],r=id?DB[m].find(x=>x.id===id):{};if(!r)return;
 if(m==='roles'&&r.name==='Owner')return info('Owner role','The Owner always has full access, including order approval.');
-const inp=f=>{const[k,l,t,o]=f,v=r[k]==null?'':r[k];
+const own=S.role==='Owner',note=t=>`<div style="font-size:12px;color:var(--mu);margin-top:3px">${t}</div>`;
+const inp=f=>{const[k,l,t,o]=f;let v=r[k]==null?'':r[k];
 if(t==='m'){const has=String(v).split(',').map(x=>x.trim());return PERMS.map(([p,n])=>`<label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--tx);cursor:pointer"><input type="checkbox" name="${k}" value="${p}" ${has.includes(p)||has.includes('all')?'checked':''}> ${n}</label>`).join('')}
-if(t==='s'||t==='c'||t==='r'){const ol=t==='c'?DB.customers.map(c=>c.name):t==='r'?DB.roles.map(x=>x.name):o;return`<select class="in" style="width:100%" name="${k}">${ol.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')}</select>`}
-return`<input class="in" name="${k}" type="${t==='n'?'number':t==='d'?'date':t==='p'?'password':'text'}" value="${t==='p'?'':esc(v)}" ${t==='n'?'min="0"':''} placeholder="${t==='p'&&id?'Ignored when editing':''}" autocomplete="off">`};
-$('#md').innerHTML=`<div class="mod"><form class="cd" onsubmit="return sv(event,'${m}','${id||''}')"><h3>${id?'Edit':'Add'} ${e.t}</h3>${e.f.map(f=>`<label>${f[1]}</label>${inp(f)}`).join('')}<div style="margin-top:14px"><button class="btn">Save</button> <button type="button" class="btn g" onclick="cm()">Cancel</button></div></form></div>`}
-function sv(ev,m,id){ev.preventDefault();const fd=new FormData(ev.target),o={};E[m].f.forEach(f=>{let v=f[2]==='m'?fd.getAll(f[0]).join(','):fd.get(f[0]);o[f[0]]=f[2]==='n'?(f[0]==='empties'&&v===''?'':+v):v});
+if(t==='c'){const c=cOf(r);v=c?c.id:'';return sel(k,[['','— choose —']].concat([...DB.customers].sort((a,b)=>String(a.name).localeCompare(b.name)).map(x=>[x.id,x.name+(x.status!=='Active'?` (${x.status})`:'')])),v)}
+if(t==='l'){const ls=locs();if(v&&!ls.some(x=>lc(x)===lc(v)))ls.push(v);return sel(k,[['','— choose when dispatching —']].concat(ls.map(x=>[x,x])),v)+note('Stock is taken from this location when the order is dispatched.')}
+if(t==='s'||t==='r'){const ol=t==='r'?DB.roles.map(x=>x.name):o;return sel(k,ol.map(x=>[x,x||'—']),v)}
+const ro=(m==='users'&&k==='username'&&id)||(m==='customers'&&k==='credit'&&!own);
+return`<input class="in" name="${k}" type="${t==='n'?'number':t==='d'?'date':t==='p'?'password':'text'}" value="${t==='p'?'':esc(v)}" ${t==='n'?'min="0"':''} ${ro?'readonly style="opacity:.6"':''} placeholder="${t==='p'&&id?'Ignored when editing':''}" autocomplete="off">${ro?note(k==='username'?'The login email cannot be changed. Remove this user and add a new one instead.':'Only the Owner can change the credit limit.'):''}`};
+$('#md').innerHTML=`<div class="mod"><form class="cd" onsubmit="return sv(event,'${m}','${esc(id||'')}')"><h3>${id?'Edit':'Add'} ${e.s}</h3>${e.f.filter(f=>!(m==='users'&&f[2]==='p'&&id)).map(f=>`<label>${f[1]}</label>${inp(f)}`).join('')}
+${m==='users'&&id?`<div style="margin-top:12px"><button type="button" class="btn g s" onclick="resetPw('${esc(r.username)}')">✉ Send password reset email</button></div>`:''}
+<div style="margin-top:14px"><button class="btn">Save</button> <button type="button" class="btn g" onclick="cm()">Cancel</button></div></form></div>`}
+function sv(ev,m,id){ev.preventDefault();const fd=new FormData(ev.target),o={},own=S.role==='Owner';E[m].f.forEach(f=>{let v=f[2]==='m'?fd.getAll(f[0]).join(','):fd.get(f[0]);if(v==null)v='';o[f[0]]=f[2]==='n'?(f[0]==='empties'&&v===''?'':+v):v});
 const bad=t=>{alert(t);return false};
-for(const[k,l,t]of E[m].f){if(typeof o[k]==='string')o[k]=o[k].trim();if(k!=='pw'&&k!=='empties'&&k!=='phone'&&(t===undefined||t==='c'||t==='d'||t==='r')&&!o[k])return bad(l+' is required')}
-if(m==='users'){if(!id&&!o.pw)return bad('Password is required');if(DB.users.some(u=>u.username.toLowerCase()===o.username.toLowerCase()&&u.id!==id))return bad('Email already exists');if(!id&&o.pw.length<6)return bad('Password must be at least 6 characters')}
+if(id&&!DB[m].some(x=>x.id===id))return bad('This record was deleted by someone else. Please close and check again.');
+for(const f of E[m].f){const k=f[0];if(typeof o[k]==='string')o[k]=o[k].trim();if(req(f)&&!o[k])return bad(f[1].split(' (')[0]+' is required')}
+const old=id?{...DB[m].find(x=>x.id===id)}:null;let notes=[];
+if('cid'in o){const c=DB.customers.find(x=>x.id===o.cid);if(!c)return bad('Choose a customer');o.customer=c.name}
+if(m==='users'){if(id)o.username=old.username;else{if(!o.pw)return bad('Password is required');if(o.pw.length<6)return bad('Password must be at least 6 characters')}
+const ex=DB.users.find(u=>lc(u.username)===lc(o.username)&&u.id!==id);
+if(ex&&ex.status!=='Removed')return bad('Email already exists');
+if(ex&&!id){Object.assign(ex,{name:o.name,role:o.role,status:o.status});log('Reactivated user '+ex.username);cm();info('User added back',`${esc(ex.username)} had a login before, so it was switched back on. Their old password still works. To set a new one, open Edit and tap “Send password reset email”.`);return false}}
+if(m==='customers'){if(!own)o.credit=old?(+old.credit||0):0;
+if(DB.customers.some(c=>c.id!==id&&lc(c.name)===lc(o.name)))return bad('A customer with this name already exists');
+if(old&&old.name!==o.name&&DB.orders.concat(DB.invoices).some(r=>!r.cid&&r.customer===old.name))return bad('Some older orders or invoices are linked to this customer by name only. Ask the Owner to sign in once (the app links them automatically), then rename.')}
+if(m==='stock'&&DB.stock.some(s=>s.id!==id&&s.sku===o.sku&&lc(s.location)===lc(o.location)))return bad(`There is already a ${o.sku} record at ${o.location}. Edit that one instead`);
 if(m==='invoices'&&DB.invoices.some(i=>i.invoice===o.invoice&&i.id!==id))return bad('Invoice number already exists');
 if(m==='roles'&&o.name!=='Owner'){const k=o.modules.split(',');if(!k.some(x=>x&&x!=='approve'))return bad('Tick at least one screen');if(k.includes('approve')&&!k.includes('orders'))return bad('To approve orders, tick Orders also')}
-const old=id?{...DB[m].find(x=>x.id===id)}:null;let notes=[];
 if(m==='roles'){o.name=o.name.trim();if(!o.name||/[\/]/.test(o.name))return bad('Role name is required and cannot contain /');if(DB.roles.some(x=>x.name===o.name&&x.id!==id))return bad('Role name already exists');if(old&&old.name==='Owner'&&(o.name!=='Owner'||o.modules.trim()!=='all'))return bad('The Owner role cannot be changed');if(!old&&o.name==='Owner')return bad('The Owner role already exists');if(old&&old.name!==o.name&&DB.users.some(u=>u.role===old.name))return bad('This role is assigned to users. Change their role first')}
 if(m==='users'&&id===S.id&&(o.role!=='Owner'||o.status!=='Active'))return bad('You cannot remove your own Owner access');
 let over='';
 if(m==='orders'){if(!(Number.isInteger(o.qty)&&o.qty>0))return bad('Quantity must be a whole number above 0');
-if(!id)o.id=newId('O');const oid=id||o.id;
+if(!(Number.isInteger(o.expEmpt)&&o.expEmpt>=0))return bad('Empties to collect must be a whole number, 0 or more');
+if(!id){o.id=newId('O');o.ct=new Date().toISOString()}const oid=id||o.id;
 if(o.status==='Delivered'){if(fd.get('empties')==='')return bad('Enter empties returned (0 if none)');if(!(Number.isInteger(o.empties)&&o.empties>=0))return bad('Empties returned must be 0 or more')}else o.empties='';
-const changed=!old||old.status!==o.status,more=old&&(old.customer!==o.customer||o.qty>old.qty||old.sku!==o.sku);
-if(changed||old.customer!==o.customer){const c=DB.customers.find(c=>c.name===o.customer);if(!c||c.status!=='Active')return bad('Customer must be Active (not Inactive, On Hold or Blocked)')}
+const changed=!old||old.status!==o.status,custCh=!!old&&(cOf(old)||{}).id!==o.cid,more=!!old&&(custCh||o.qty>old.qty||old.sku!==o.sku);
+const c=DB.customers.find(x=>x.id===o.cid);
+if((changed||custCh)&&c.status!=='Active')return bad('Customer must be Active (not Inactive, On Hold or Blocked)');
 if(!old&&!['New','Pending Approval'].includes(o.status))return bad('A new order must start as New or Pending Approval');
 if(old&&changed&&!(TR[old.status]||[]).includes(o.status))return bad(`Cannot move an order from ${old.status} to ${o.status}`);
 if(!ok('approve')){if(changed&&o.status==='Approved')return bad('You do not have permission to approve orders');if(more&&['Approved','Dispatched','Delivered'].includes(old.status))return bad('Only a user with approval permission can change the customer or size, or increase the quantity, after approval')}
-if((changed||more)&&['Approved','Dispatched'].includes(o.status)){const c=DB.customers.find(c=>c.name===o.customer),due=owed(o.customer);
-if(c&&c.credit>0&&due>c.credit){const t=`${o.customer} owes ₹${due.toLocaleString('en-IN')}, above the credit limit of ₹${c.credit.toLocaleString('en-IN')}.`;if(S.role!=='Owner')return bad(t+' Only the Owner can allow this order.');if(!confirm(t+' Allow this order anyway?'))return false;over=`Credit limit override for order ${oid}: ${t}`}}
+if(['Dispatched','Delivered'].includes(o.status)&&!o.loc)return bad('Choose the "From location" (where the cylinders are dispatched from)');
+if((changed||more)&&['Approved','Dispatched'].includes(o.status)){const due=owed(c),lim=+c.credit||0;
+if(lim>0&&due>lim){const t=`${c.name} owes ₹${due.toLocaleString('en-IN')}, above the credit limit of ₹${lim.toLocaleString('en-IN')}.`;if(!own)return bad(t+' Only the Owner can allow this order.');if(!confirm(t+' Allow this order anyway?'))return false;over=`Credit limit override for order ${oid}: ${t}`}}
 const r=mv(old,{...o},oid);if(typeof r==='string')return bad(r);notes=r}
-const pwd=o.pw;if(m==='users'){delete o.pw;if(!id){window.fbCreateUser(o.username,pwd).then(uid=>{o.id=uid;DB.users.push(o);log('Created user '+o.username);save();cm();R()}).catch(x=>bad(x.message));return false}}
+const pwd=o.pw;if(m==='users'){delete o.pw;if(!id){window.fbCreateUser(o.username,pwd).then(uid=>{o.id=uid;const i=DB.users.findIndex(u=>u.id===uid);if(i>=0)DB.users[i]=o;else DB.users.push(o);log('Created user '+o.username);cm()}).catch(x=>bad(x.message));return false}}
 let msg;if(id){Object.assign(DB[m].find(x=>x.id===id),o);msg=`Updated ${m} ${id}`}else{if(!o.id)o.id=newId({customers:'C',orders:'O',stock:'S',invoices:'I',users:'U',roles:'R'}[m]);DB[m].push(o);msg=`Created ${m} ${o.id}`}
 [msg,...notes,over].filter(Boolean).forEach(a=>log(a));
 save();cm();R();return false}
-function del(m,id){$('#md').innerHTML=`<div class="mod"><div class="cd"><h3>Delete ${esc(id)}?</h3><p>This cannot be undone.${m==='orders'?' Stock moved by this order will be reversed.':''}</p><button class="btn r" onclick="dl('${m}','${id}')">Delete</button> <button class="btn g" onclick="cm()">Cancel</button></div></div>`}
-function dl(m,id){if(m==='users'&&id===S.id)return info('Blocked','You cannot delete your own account.');const old=DB[m].find(x=>x.id===id);if(!old)return cm();
-if(m==='roles'&&(old.name==='Owner'||DB.users.some(u=>u.role===old.name)))return info('Blocked','This role is the Owner role or is assigned to users.');
+function del(m,id){const u=m==='users';$('#md').innerHTML=`<div class="mod"><div class="cd"><h3>${u?'Remove user':'Delete'} ${esc(id)}?</h3><p>${u?'Their login will be switched off and they will be signed out. You can add the same email again later.':'This cannot be undone.'+(m==='orders'?' Stock moved by this order will be reversed.':'')}</p><button class="btn r" onclick="dl('${m}','${esc(id)}')">${u?'Remove':'Delete'}</button> <button class="btn g" onclick="cm()">Cancel</button></div></div>`}
+function dl(m,id){if(m==='users'&&id===S.id)return info('Blocked','You cannot remove your own account.');const old=DB[m].find(x=>x.id===id);if(!old)return cm();
+if(!canDel(m))return info('Blocked','Only the Owner can delete '+m+'.');
+if(m==='roles'&&(old.name==='Owner'||DB.users.some(u=>u.role===old.name&&u.status!=='Removed')))return info('Blocked','This role is the Owner role or is assigned to users.');
+if(m==='customers'&&(DB.orders.some(r=>linked(r,old))||DB.invoices.some(r=>linked(r,old))))return info('Blocked','This customer has orders or invoices. Set their status to Inactive instead, so the history stays.');
+if(m==='users'){old.status='Removed';log('Removed user '+old.username);return cm()}
 let notes=[];if(m==='orders'){const r=mv(old,null,id);if(typeof r==='string')return info('Blocked',r);notes=r}
 DB[m]=DB[m].filter(x=>x.id!==id);[`Deleted ${m} ${id}`,...notes].forEach(a=>log(a));cm();R()}
 function aud(){const d=DB.audit.map(a=>({time:new Date(a.t).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}),user:a.u,role:a.role,action:a.a}));
@@ -215,20 +260,24 @@ function sett(){const s=DB.s;return`<div class="cd p" style="max-width:520px"><h
 <div style="margin-top:14px"><button class="btn" onclick="sset()">Save branding</button> <button class="btn g" onclick="DB.s.logo='';save();R()">Remove logo</button></div>
 </div>`}
 function sset(){const f=$('#sl').files[0],go2=l=>{DB.s.name=$('#sn').value;DB.s.tag=$('#st').value;DB.s.color=$('#sc').value;if(l)DB.s.logo=l;log('Updated branding');save();R()};
-if(f&&f.size<400000){const r=new FileReader();r.onload=()=>go2(r.result);r.readAsDataURL(f)}else go2()}
+if(f&&f.size>=400000)return info('Logo too large','Please choose an image smaller than 400 KB. Nothing was saved.');
+if(f){const r=new FileReader();r.onload=()=>go2(r.result);r.readAsDataURL(f)}else go2()}
+setInterval(()=>{if(S&&ist(Date.now())!==TD&&!$('#md').innerHTML)R()},60000);
 R();
 </script>
 <script type="module">
-import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import{getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUserWithEmailAndPassword}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import{initializeApp,deleteApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUserWithEmailAndPassword,sendPasswordResetEmail}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import{initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,getDoc,setDoc,deleteDoc,writeBatch,increment,collection,onSnapshot,query,orderBy,limit}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const cfg={apiKey:"AIzaSyCsQy3f5zARt9FW_1PNmvZuC4iPOJzj1sM",authDomain:"lpgdms.firebaseapp.com",projectId:"lpgdms",storageBucket:"lpgdms.firebasestorage.app",messagingSenderId:"1025952882462",appId:"1:1025952882462:web:e7a454817cc475c6c2b30f"};
 const app=initializeApp(cfg),auth=getAuth(app);
 const db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
 const COLS=['customers','orders','stock','invoices','users','roles'];
-let snap={},unsubs=[],msg='',mods=[];
-const ui=()=>{if(S&&!$('#md').innerHTML)R()};
-const fail=e=>{console.warn(e.code,e.message);info('Not saved',e.code==='permission-denied'?'You do not have permission for this change, so it was not saved. Please check the record again.':'The change could not be saved: '+esc(e.message))};
+let snap={},dUn=[],cUn=[],msg='',mods=[],seen=null,linkedOnce=false;
+/* redraw after a change from the server; if someone is typing in a search box, refresh only the table so the keyboard stays open */
+const ui=()=>{if(!S||$('#md').innerHTML)return;const a=document.activeElement,tb=$('#tb');if(tb&&a&&a.matches&&a.matches('#v .tools input')){tb.innerHTML=V.m==='audit'?ar():rows(V.m);return}R()};
+const fail=e=>{console.warn(e.code,e.message);info('Not saved',e.code==='permission-denied'?'You do not have permission for this change (or it would make stock negative), so it was not saved. Please check the record again.':'The change could not be saved: '+esc(e.message))};
+const err=c=>e=>console.warn(c,e.message);
 function syncPerm(){if(!S||S.role!=='Owner')return;const old=snap.perm;if(!old||!DB.roles.length)return;const now={};DB.roles.forEach(r=>now[r.name]=r.modules.replace(/\s/g,''));
 for(const n in now)if(old[n]!==now[n]){old[n]=now[n];setDoc(doc(db,'perm',n),{modules:now[n]}).catch(fail)}
 for(const n in old)if(!(n in now)){delete old[n];deleteDoc(doc(db,'perm',n)).catch(fail)}}
@@ -247,17 +296,39 @@ syncPerm();
 return Promise.race([Promise.all(ps).catch(fail),new Promise(r=>setTimeout(r,1500))])};
 window.fbLogin=(e,p)=>signInWithEmailAndPassword(auth,e,p).catch(()=>{throw new Error('Invalid email or password')});
 window.fbLogout=()=>signOut(auth);
-window.fbCreateUser=async(e,p)=>{const sec=initializeApp(cfg,'sec'+Date.now()),a=getAuth(sec);const c=await createUserWithEmailAndPassword(a,e,p);await signOut(a);return c.user.uid};
+window.fbReset=e=>sendPasswordResetEmail(auth,e);
+/* creates the login on a separate app instance so the Owner stays signed in. If the email already has a login (e.g. a user deleted earlier), the old password is tried to reuse it */
+window.fbCreateUser=async(e,p)=>{const sec=initializeApp(cfg,'sec'+Date.now()),a=getAuth(sec);
+try{let c;try{c=await createUserWithEmailAndPassword(a,e,p)}catch(x){if(x.code!=='auth/email-already-in-use')throw x;
+try{c=await signInWithEmailAndPassword(a,e,p)}catch(y){throw new Error('This email already has a login from before. Type that login\'s old password here, or delete the email in Firebase Console → Authentication, then add the user again.')}}
+await signOut(a);return c.user.uid}finally{deleteApp(sec).catch(()=>{})}};
 const can=(...m)=>S.role==='Owner'||mods.includes('all')||m.some(x=>mods.includes(x));
-function listen(){
+/* Owner only, once per sign-in: link older orders/invoices (saved with the name only) to the customer's ID */
+function backfill(){if(linkedOnce||!S||S.role!=='Owner'||!['customers','orders','invoices'].every(c=>snap[c]))return;linkedOnce=true;let n=0;
+['orders','invoices'].forEach(c=>DB[c].forEach(r=>{if(r.cid)return;const m=DB.customers.filter(x=>x.name===r.customer);if(m.length===1){r.cid=m[0].id;n++}}));
+if(n)log(`Linked ${n} older orders/invoices to customers by ID`)}
+/* data listeners; restarted whenever the user's role or permissions change */
+function listen(){dUn.forEach(f=>f());dUn=[];seen=null;
 const need={customers:['customers','orders','invoices'],orders:['orders'],stock:['stock','orders'],invoices:['invoices','orders']};
-const err=c=>e=>console.warn(c,e.message);
-COLS.filter(c=>!need[c]||can(...need[c])).forEach(c=>unsubs.push(onSnapshot(collection(db,c),s=>{DB[c]=s.docs.map(d=>d.data());snap[c]=Object.fromEntries(DB[c].map(r=>[r.id,JSON.stringify(r)]));if(c==='roles')syncPerm();ui()},err(c))));
-unsubs.push(onSnapshot(doc(db,'settings','main'),s=>{if(s.exists()){DB.s={...DEF,...s.data()};snap.s=JSON.stringify(DB.s);ui()}},err('settings')));
-if(S.role==='Owner'){unsubs.push(onSnapshot(collection(db,'perm'),s=>{snap.perm=Object.fromEntries(s.docs.map(d=>[d.id,d.data().modules]));if(DB.roles.length)syncPerm()},err('perm')));
-unsubs.push(onSnapshot(query(collection(db,'audit'),orderBy('t','desc'),limit(300)),s=>{DB.audit=s.docs.map(d=>d.data());snap.audit=Object.fromEntries(DB.audit.map(r=>[r.id,1]));ui()},err('audit')))}}
+COLS.forEach(c=>{if(need[c]&&!can(...need[c])){DB[c]=[];delete snap[c];return}
+dUn.push(onSnapshot(collection(db,c),s=>{
+if(c==='orders'){if(seen)s.docChanges().forEach(ch=>{const d=ch.doc.data();if(ch.type==='added'&&!seen.has(d.id)&&d.src==='WhatsApp'&&d.status==='Pending Approval'&&d.ct&&Date.now()-new Date(d.ct)<6e5)toast(`🔔 New WhatsApp order · ${cn(d)} · ${d.sku} × ${d.qty}`)});seen=new Set(s.docs.map(d=>d.id))}
+DB[c]=s.docs.map(d=>d.data());snap[c]=Object.fromEntries(DB[c].map(r=>[r.id,JSON.stringify(r)]));if(c==='roles')syncPerm();backfill();ui()},err(c)))});
+dUn.push(onSnapshot(doc(db,'settings','main'),s=>{if(s.exists()){DB.s={...DEF,...s.data()};snap.s=JSON.stringify(DB.s);ui()}},err('settings')));
+if(S.role==='Owner'){dUn.push(onSnapshot(collection(db,'perm'),s=>{snap.perm=Object.fromEntries(s.docs.map(d=>[d.id,d.data().modules]));if(DB.roles.length)syncPerm()},err('perm')));
+dUn.push(onSnapshot(query(collection(db,'audit'),orderBy('t','desc'),limit(300)),s=>{DB.audit=s.docs.map(d=>d.data());snap.audit=Object.fromEntries(DB.audit.map(r=>[r.id,1]));ui()},err('audit')))}
+else{DB.audit=[];snap.audit={}}}
+/* watch this user's own record and role permissions, so changes by the Owner apply straight away */
+function watch(uid){let pUn=null;const kick=t=>{msg=t;signOut(auth)};
+const perm=role=>{if(pUn){pUn();pUn=null}
+if(role==='Owner'){mods=[];listen();ui();return}
+pUn=onSnapshot(doc(db,'perm',role),s=>{if(!S)return;if(!s.exists())return kick('Your role is not set up yet. Ask the owner to sign in once.');const k=s.data().modules;if(k===mods.join(','))return;mods=k.split(',');listen();ui()},err('perm'))};
+cUn.push(()=>pUn&&pUn());
+if(S.role!=='Owner')perm(S.role);
+cUn.push(onSnapshot(doc(db,'users',uid),s=>{if(!S)return;if(!s.exists()||s.data().status!=='Active')return kick('Your access has been switched off. Please contact the owner.');
+const d=s.data();S.name=d.name;if(d.role!==S.role){S.role=d.role;mods=[];perm(d.role)}else ui()},err('me')))}
 onAuthStateChanged(auth,async u=>{
-unsubs.forEach(f=>f());unsubs=[];snap={};
+dUn.forEach(f=>f());dUn=[];cUn.forEach(f=>f());cUn=[];snap={};linkedOnce=false;seen=null;
 if(!u){S=null;DB=emptyDB();cm();R();if(msg){const el=$('#le');if(el)el.textContent=msg;msg=''}return}
 try{let p=await getDoc(doc(db,'users',u.uid));
 if(!p.exists()){const b=await getDoc(doc(db,'meta','bootstrapped'));
@@ -270,7 +341,7 @@ p=await getDoc(doc(db,'users',u.uid))}
 const d=p.data();if(d.status!=='Active')throw new Error('This account is inactive.');
 S={id:u.uid,name:d.name,username:u.email,role:d.role};mods=[];
 if(d.role!=='Owner'){const pm=await getDoc(doc(db,'perm',d.role));if(!pm.exists())throw new Error('Your role is not set up yet. Ask the owner to sign in once.');mods=pm.data().modules.split(',')}
-listen();afterLogin()
+listen();afterLogin();watch(u.uid)
 }catch(e){S=null;msg=e.message;await signOut(auth)}});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
