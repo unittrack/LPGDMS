@@ -71,6 +71,12 @@ th{color:var(--mu);font-size:12px;text-transform:uppercase}
 .bell{position:relative;cursor:pointer;font-size:20px;background:none;border:0}
 .bell em{position:absolute;top:-4px;right:-6px;background:#dc2626;color:#fff;border-radius:10px;font:700 11px sans-serif;padding:1px 5px}
 .logo{width:38px;height:38px;border-radius:10px;object-fit:cover;background:var(--ac);display:inline-flex;align-items:center;justify-content:center;font-size:20px}
+.p label:not(.ck){display:block;margin:10px 0 4px;color:var(--mu);font-size:12px}
+.ck{display:flex;gap:8px;align-items:center;margin:6px 0;cursor:pointer}.ck input{width:18px;height:18px}
+.wa{background:#d9fdd3;color:#111b21;border-radius:10px;padding:10px 12px;white-space:pre-line;max-width:440px;margin:6px 0;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.cl2{display:flex;flex-direction:column;gap:8px}.geo{display:flex;flex-direction:column;gap:6px}.geo .btn{align-self:flex-start}
+.ac a.btn,.ac .btn.i{flex:0 0 auto;text-decoration:none;text-align:center}.rt .in{width:auto;flex:1}.sec{margin:16px 0 8px;color:var(--mu);font-size:13px;font-weight:700;text-transform:uppercase}
+textarea.in{resize:vertical}h3{margin:4px 0 10px}
 @media(max-width:860px){.side,.dk{display:none!important}.main{margin-left:0;padding:0 10px calc(100px + env(safe-area-inset-bottom,0px))}
 .top{flex-wrap:nowrap;padding:10px 12px}.top h2{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.un{max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mu);font-size:13px}
 .grid{grid-template-columns:repeat(2,1fr);gap:10px}.k b{font-size:22px}.k span{font-size:13px}
@@ -91,8 +97,8 @@ let TD=ist(Date.now()),FRESH=0;/* TD is refreshed on every render, so "today" st
 const CYL='<svg width="1em" height="1em" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-.12em"><rect x="8.5" y="1" width="7" height="3" rx="1"/><rect x="10.5" y="4" width="3" height="2.5"/><path d="M7 11a5 5 0 0 1 10 0v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z"/></svg>';
 const SKUS=['19 kg','33 kg','47.5 kg','425 kg'];
 const DEF={name:'Your Dealership',tag:'Commercial LPG Distribution',color:'#2563eb',logo:''};
-const ROLES0=[{id:'R001',name:'Owner',modules:'all'},{id:'R002',name:'Sales',modules:'customers,orders'},{id:'R003',name:'Accounts',modules:'customers,invoices'},{id:'R004',name:'Operations',modules:'orders,stock,customers'},{id:'R005',name:'Delivery',modules:'orders'}];
-const emptyDB=()=>({s:{...DEF},roles:[],users:[],customers:[],orders:[],stock:[],invoices:[],audit:[]});
+const ROLES0=[{id:'R001',name:'Owner',modules:'all'},{id:'R002',name:'Sales',modules:'customers,orders,leads'},{id:'R003',name:'Accounts',modules:'customers,invoices'},{id:'R004',name:'Operations',modules:'orders,stock,customers,routes,services'},{id:'R005',name:'Delivery',modules:'orders'},{id:'R006',name:'Driver',modules:'trips'}];
+const emptyDB=()=>({s:{...DEF},roles:[],users:[],customers:[],orders:[],stock:[],invoices:[],audit:[],leads:[],services:[],feedback:[],vehicles:[]});
 let DB=emptyDB();
 const save=()=>window.persist?window.persist():Promise.resolve();
 const OS=['New','Pending Approval','Approved','On Hold','Dispatched','Delivered','Cancelled'];
@@ -117,21 +123,32 @@ const newId=p=>p+'-'+Date.now().toString(36).toUpperCase()+Array.from(crypto.get
 /* field = [key, label, type, options, flags]; flags: o = optional, x = hidden in the table (still in the form) */
 const SLOTS=['','Morning (9–12)','Afternoon (12–4)','Evening (4–8)'];
 const E={
-customers:{t:'Customers',s:'customer',i:'🏢',f:[['name','Name'],['category','Category','s',['Manufacturing','Restaurant','Hotel','Catering','Commercial Kitchen','Other']],['phone','Phone','','','o'],['address','Delivery address','','','ox'],['credit','Credit limit (₹, 0 = no limit)','n'],['status','Status','s',['Active','Inactive','On Hold','Blocked']]],st:r=>r.status},
-orders:{t:'Orders',s:'order',i:'📦',f:[['cid','Customer','c'],['src','Source','s',['App','WhatsApp','Phone call','Walk-in']],['sku','SKU','s',SKUS],['qty','Cylinders','n'],['loc','From location','l','','o'],['status','Status','s',OS],['empties','Empties returned (on delivery)','n'],['date','Order date','d'],['need','Required date','d','','o'],['slot','Time slot','s',SLOTS,'x'],['addr','Delivery address','','','ox'],['expEmpt','Empties to collect','n','','x'],['remarks','Remarks','','','ox']],st:r=>r.status},
+customers:{t:'Customers',s:'customer',i:'🏢',f:[['name','Name'],['category','Category','s',['Manufacturing','Restaurant','Hotel','Catering','Commercial Kitchen','Other']],['phone','Phone','','','o'],['address','Delivery address','','','ox'],['geo','Map location','g','','ox'],['credit','Credit limit (₹, 0 = no limit)','n'],['waok','WhatsApp updates','s',['Yes','No'],'x'],['status','Status','s',['Active','Inactive','On Hold','Blocked']]],st:r=>r.status},
+orders:{t:'Orders',s:'order',i:'📦',f:[['cid','Customer','c'],['src','Source','s',['App','WhatsApp','Phone call','Walk-in']],['sku','SKU','s',SKUS],['qty','Cylinders','n'],['loc','From location','l','','o'],['status','Status','s',OS],['empties','Empties returned (on delivery)','n'],['date','Order date','d'],['need','Delivery date','d','','o'],['slot','Time slot','s',SLOTS,'x'],['addr','Delivery address','','','ox'],['expEmpt','Empties to collect','n','','x'],['remarks','Remarks','','','ox']],st:r=>r.status},
 stock:{t:'Cylinder stock',s:'stock record',i:CYL,f:[['location','Location'],['sku','SKU','s',SKUS],['filled','Filled','n'],['empty','Empty','n'],['min','Min level','n']],st:r=>r.min&&r.filled<r.min?'Low':'OK'},
 invoices:{t:'Invoices',s:'invoice',i:'🧾',f:[['invoice','Invoice no.'],['cid','Customer','c'],['amount','Amount (₹)','n'],['due','Due date','d'],['status','Status','s',['Unpaid','Paid']]],st:r=>r.status==='Unpaid'&&r.due<TD?'Overdue':r.status},
 users:{t:'Users',s:'user',i:'👤',f:[['name','Name'],['username','Email'],['pw','Password (new users only)','p'],['role','Role','r'],['status','Status','s',['Active','Inactive']]],st:r=>r.status},
-roles:{t:'Roles (RBAC)',s:'role',i:'🔐',f:[['name','Role name'],['modules','Permissions','m']]}};
+roles:{t:'Roles (RBAC)',s:'role',i:'🔐',f:[['name','Role name'],['modules','Permissions','m']]},
+leads:{t:'Leads',s:'lead',i:'🎯',f:[['name','Business name'],['person','Contact person','','','o'],['phone','Phone'],['area','Area','','','o'],['address','Address','','','ox'],['geo','Map location','g','','ox'],['category','Category','s',['Manufacturing','Restaurant','Hotel','Catering','Commercial Kitchen','Other'],'x'],['cyl','Expected cylinders / month','n','','x'],['sizes','Sizes needed','','','ox'],['supplier','Current supplier','','','ox'],['temp','Temperature','s',['Hot','Warm','Cold']],['stage','Stage','s',['New','Contacted','Visited','Negotiating','Won','Lost']],['fup','Next follow-up','d','','o'],['by','Salesperson','u'],['waok','Agreed to WhatsApp messages?','s',['No','Yes'],'x'],['notes','Notes','','','ox']],st:r=>['Won','Lost'].includes(r.stage)?r.stage:r.temp},
+services:{t:'Service requests',s:'service request',i:'🛠️',f:[['cid','Customer','c'],['type','Problem','s',['Gas leakage','Regulator / valve problem','Late delivery','Billing','Other']],['details','Details','','','o'],['status','Status','s',['Open','Assigned','Resolved']],['assign','Assigned to','u','','o'],['src','Received by','s',['Phone call','WhatsApp','Visit','App'],'x'],['date','Date','d']],st:r=>r.status==='Resolved'?'Resolved':r.type==='Gas leakage'?'Leakage':r.status},
+feedback:{t:'Feedback',s:'feedback',i:'⭐',f:[['cid','Customer','c'],['rating','Rating','s',['5','4','3','2','1']],['comment','Comment','','','o'],['oid','Order no.','','','ox'],['followed','Followed up?','s',['No','Yes'],'x'],['date','Date','d']],st:r=>+r.rating<=2?(r.followed==='Yes'?'Followed up':'Low rating'):'★'.repeat(+r.rating||0)},
+vehicles:{t:'Vehicles',s:'vehicle',i:'🚛',f:[['name','Vehicle (number / name)'],['cap','Capacity (cylinders)','n'],['driver','Driver','u','','o'],['status','Status','s',['Active','Inactive']]],st:r=>r.status}};
+const uname=id=>{const u=DB.users.find(x=>x.id===id);return u?u.name:''};
+const rate=sku=>+((DB.s.rates||{})[sku])||0;
+const geoOf=t=>{const m=String(t||'').match(/(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/);return m?[+m[1],+m[2]]:null};
+const ph=p=>{let d=String(p||'').replace(/\D/g,'');if(d.length===11&&d[0]==='0')d=d.slice(1);if(d.length===10)d='91'+d;return d.length>=11?d:''};
+function geoFill(b){const i=b.previousElementSibling,t=b.textContent;if(!navigator.geolocation)return alert('Location is not available on this device');b.textContent='Locating…';
+navigator.geolocation.getCurrentPosition(p=>{i.value=p.coords.latitude.toFixed(6)+','+p.coords.longitude.toFixed(6);b.textContent=t},e=>{alert('Could not get your location: '+e.message);b.textContent=t},{enableHighAccuracy:true,timeout:15000})}
 const hasF=(f,x)=>String(f[4]||'').includes(x),vis=f=>f[2]!=='p'&&!hasF(f,'x');
 const req=f=>!hasF(f,'o')&&!['n','p','m','s','l'].includes(f[2]);
-const canDel=m=>!['orders','customers'].includes(m)||S.role==='Owner';
-const PERMS=[['customers','Customers'],['orders','Orders'],['stock','Cylinder stock'],['invoices','Invoices'],['approve','Approve orders']];
+const canDel=m=>!['orders','customers','leads','services','feedback'].includes(m)||S.role==='Owner';
+const PERMS=[['customers','Customers'],['leads','Leads (own leads)'],['orders','Orders'],['approve','Approve orders'],['routes','Route plan & vehicles'],['trips','Driver trips'],['stock','Cylinder stock'],['invoices','Invoices'],['services','Service & feedback']];
 const permText=v=>v==='all'?'All (full access)':String(v||'').split(',').map(x=>x.trim()).map(x=>(PERMS.find(p=>p[0]===x)||[x,x])[1]).join(', ');
-const NAV=['dashboard','customers','orders','stock','invoices','users','roles','audit','settings'];
+const NAV=['dashboard','customers','leads','orders','routes','trips','vehicles','stock','invoices','services','feedback','announce','users','roles','audit','settings'];
+const MOD={vehicles:'routes',feedback:'services'};
 let S=null,V={m:'dashboard',q:'',f:''},DP=null;
 
-const ok=m=>{if(m==='dashboard'||m==='alerts')return 1;if(S.role==='Owner')return 1;const r=DB.roles.find(x=>x.name===S.role);return r&&(r.modules.trim()==='all'||r.modules.split(',').map(x=>x.trim()).includes(m))};
+const ok=m=>{if(m==='dashboard'||m==='alerts')return 1;if(S.role==='Owner')return 1;if(m==='announce')return 0;m=MOD[m]||m;const r=DB.roles.find(x=>x.name===S.role);return r&&(r.modules.trim()==='all'||r.modules.split(',').map(x=>x.trim()).includes(m))};
 function log(a){DB.audit.unshift({id:Date.now()+'-'+Math.random().toString(36).slice(2,6),t:new Date().toISOString(),u:S?S.username:'-',role:S?S.role:'-',a});return save()}
 function theme(){document.documentElement.dataset.t=L.getItem('dms_theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'glass-dark':'glass-light');document.documentElement.style.setProperty('--ac',DB.s.color)}
 const logoH=()=>DB.s.logo?`<img class="logo" src="${esc(DB.s.logo)}">`:`<span class="logo">🔥</span>`;
@@ -168,7 +185,7 @@ $('#app').innerHTML=`<div class="lg"><div class="wrp">${fl}<form class="cd" auto
 function forgot(){const e=$('#lu').value.trim();if(!e){$('#le').textContent='Type your email above first';return false}
 $('#le').textContent='Sending…';window.fbReset(e).then(()=>$('#le').textContent='If this email has a login, a reset link has been sent to it.').catch(x=>$('#le').textContent=x.message);return false}
 function resetPw(e){window.fbReset(e).then(()=>alert('Password reset email sent to '+e)).catch(x=>alert(x.message))}
-function toast(t,plain){document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.textContent=t;d.onclick=()=>{d.remove();if(!plain)go('orders','Pending Approval')};document.body.appendChild(d);if(!plain)try{navigator.vibrate&&navigator.vibrate(200)}catch(x){}setTimeout(()=>d.remove(),plain?2000:8000)}
+function toast(t,plain,to){document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.textContent=t;d.onclick=()=>{d.remove();if(!plain)go(...(to||['orders','Pending Approval']))};document.body.appendChild(d);if(!plain)try{navigator.vibrate&&navigator.vibrate(200)}catch(x){}setTimeout(()=>d.remove(),plain?2000:8000)}
 /* ---- back button: history = [exit guard, dashboard, current screen, (open popup)] ---- */
 let IGN=0,PEND=null,LASTB=0;
 new MutationObserver(()=>{if(!S)return;const st=history.state||{},has=!!$('#md').innerHTML;
@@ -187,17 +204,26 @@ return false}
 async function logout(){await log('Logged out');await window.fbLogout()}
 function alerts(){const a=[];DB.invoices.forEach(i=>{if(i.status==='Paid')return;if(i.due<TD)a.push({c:'d',t:`Overdue: ${i.invoice} · ${cn(i)} · ₹${(+i.amount||0).toLocaleString('en-IN')}`,m:'invoices',f:'Overdue'});else if(i.due<=dd(3))a.push({c:'w',t:`Reminder: ${i.invoice} due ${i.due}`,m:'invoices',f:'Unpaid'})});
 DB.orders.filter(o=>o.status==='Pending Approval').forEach(o=>{const h=o.ct?Math.floor((Date.now()-new Date(o.ct))/36e5):0;a.push({c:h>=2?'d':'w',t:`Order ${o.id} pending approval${h>=2?` for ${h} hours`:''} · ${cn(o)}${o.src==='WhatsApp'?' · WhatsApp':''}`,m:'orders',f:'Pending Approval'})});
-DB.stock.filter(s=>E.stock.st(s)==='Low').forEach(s=>a.push({c:'d',t:`Low stock: ${s.sku} at ${s.location} (${s.filled} < ${s.min})`,m:'stock',f:'Low'}));return a.filter(x=>ok(x.m))}
+DB.stock.filter(s=>E.stock.st(s)==='Low').forEach(s=>a.push({c:'d',t:`Low stock: ${s.sku} at ${s.location} (${s.filled} < ${s.min})`,m:'stock',f:'Low'}));
+DB.leads.filter(l=>l.fup&&l.fup<=TD&&!['Won','Lost'].includes(l.stage)).forEach(l=>a.push({c:l.temp==='Hot'?'d':'w',t:`Follow up ${l.temp==='Hot'?'🔥 ':''}${l.name}${l.fup<TD?' (due since '+l.fup+')':' today'}${S.role==='Owner'&&l.by!==S.id?' · '+uname(l.by):''}`,m:'leads',f:'Follow-up due'}));
+DB.services.filter(x=>x.status!=='Resolved').forEach(x=>x.type==='Gas leakage'?a.unshift({c:'d',t:`⚠ GAS LEAKAGE reported · ${cn(x)} · call now`,m:'services',f:'Open'}):a.push({c:'w',t:`Service request: ${x.type} · ${cn(x)}`,m:'services',f:'Open'}));
+DB.feedback.filter(f=>+f.rating<=2&&f.followed!=='Yes').forEach(f=>a.push({c:'d',t:`Low rating ${f.rating}★ from ${cn(f)}${f.comment?' · '+f.comment:''}`,m:'feedback',f:'Low rating'}));
+{const n=DB.orders.filter(o=>o.status==='Approved'&&o.need===dd(1)&&!DB.vehicles.some(v=>v.id===o.veh)).length;if(n)a.push({c:'w',t:`${n} order(s) for tomorrow not planned on a vehicle yet`,m:'routes',f:''})}
+{const n=DB.orders.filter(o=>o.status==='Approved'&&!o.need).length;if(n&&ok('routes'))a.push({c:'w',t:`${n} approved order(s) have no delivery date`,m:'routes',f:''})}
+if(S.role!=='Owner'){const n=myStops(TD).filter(o=>o.status!=='Delivered').length;if(n)a.push({c:'w',t:`You have ${n} stop(s) to deliver today`,m:'trips',f:''})}
+return a.filter(x=>ok(x.m))}
+const myStops=d=>DB.orders.filter(o=>o.need===d&&['Approved','Dispatched','Delivered'].includes(o.status)&&DB.vehicles.some(v=>v.id===o.veh&&v.driver===S.id));
 function go(m,f){f=f||'';if($('#md').innerHTML){const md=history.state&&history.state.md;$('#md').innerHTML='';if(md){PEND=[m,f];return}}
 const st=history.state||{};
 if(m==='dashboard'&&st.m&&st.m!=='dashboard'){history.back();return}
 if(st.m==='dashboard'||!st.m)history.pushState({m,f},'');else history.replaceState({m,f},'');
 V={m,q:'',f};R();scrollTo(0,0)}
-const IC={dashboard:'📊',customers:'🏢',orders:'📦',stock:CYL,invoices:'🧾',users:'👤',roles:'🔐',audit:'📜',settings:'⚙️',alerts:'🔔'};
-const LB={dashboard:'Home',customers:'Customers',orders:'Orders',stock:'Stock',invoices:'Invoices',users:'Users',roles:'Roles',audit:'Audit log',settings:'Settings',alerts:'Alerts'};
+const IC={dashboard:'📊',customers:'🏢',orders:'📦',stock:CYL,invoices:'🧾',users:'👤',roles:'🔐',audit:'📜',settings:'⚙️',alerts:'🔔',leads:'🎯',routes:'🗺️',trips:'🚚',vehicles:'🚛',services:'🛠️',feedback:'⭐',announce:'📣'};
+const LB={dashboard:'Home',customers:'Customers',orders:'Orders',stock:'Stock',invoices:'Invoices',users:'Users',roles:'Roles',audit:'Audit log',settings:'Settings',alerts:'Alerts',leads:'Leads',routes:'Route plan',trips:'My trip',vehicles:'Vehicles',services:'Service',feedback:'Feedback',announce:'Announce'};
+const NAVL={dashboard:'Dashboard',alerts:'Alerts & reminders',audit:'Audit log',settings:'Settings',routes:'Route plan',trips:'My trip',announce:'Rate announcement'};
 const THEMES=[['glass-light','Glass Light'],['glass-dark','Glass Dark'],['neu-light','Neumorphic Light'],['neu-dark','Neumorphic Dark']];
 const themeSel=c=>`<select class="${c}" onchange="L.setItem('dms_theme',this.value);R()">${THEMES.map(t=>`<option value="${t[0]}" ${document.documentElement.dataset.t===t[0]?'selected':''}>${t[1]}</option>`).join('')}</select>`;
-function tabs(){const t=['dashboard','orders','stock','customers','invoices'].filter(ok).slice(0,4);if(t.length<4)t.push('alerts');return t}
+function tabs(){const t=['dashboard','trips','orders','stock','leads','customers','routes','services','invoices'].filter(m=>ok(m)&&!(m==='trips'&&S.role==='Owner')).slice(0,4);if(t.length<4)t.push('alerts');return t}
 const moreItems=()=>NAV.filter(m=>ok(m)&&!tabs().includes(m));
 function more(){$('#md').innerHTML=`<div class="sheet" onclick="if(event.target===this)cm()"><div class="cd"><div class="grab"></div>
 <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px">${logoH()}<div style="min-width:0"><b>${esc(S.name)}</b> <span class="bd">${esc(S.role)}</span><div style="color:var(--mu);font-size:12px;overflow:hidden;text-overflow:ellipsis">${esc(S.username)}</div></div></div>
@@ -206,23 +232,23 @@ ${moreItems().length?`<div class="tiles">${moreItems().map(m=>`<button class="ti
 <div style="display:flex;gap:8px;margin-top:16px"><button class="btn g" style="flex:1" onclick="cm();install()">📲 Install app</button><button class="btn r" style="flex:1" onclick="logout()">Logout</button></div></div></div>`}
 function R(){theme();if(!S){$('#app').innerHTML='';return login()}
 TD=ist(Date.now());if(!ok(V.m))V={m:'dashboard',q:'',f:''};
-const al=alerts().length,pend=DB.orders.filter(o=>o.status==='Pending Approval').length,e=E[V.m],ttl=V.m==='dashboard'?'Dashboard':V.m==='alerts'?'Alerts & reminders':V.m==='audit'?'Audit log':V.m==='settings'?'Settings':e.t;
+const al=alerts().length,pend=DB.orders.filter(o=>o.status==='Pending Approval').length,ttl=NAVL[V.m]||E[V.m].t;
 $('#app').innerHTML=`${navigator.onLine?'':'<div class="off">Offline – changes are saved on this device</div>'}
 <aside class="side cd"><div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">${logoH()}<b>${esc(DB.s.name)}</b></div>
-${NAV.filter(ok).map(m=>`<div class="nav ${V.m===m?'on':''}" onclick="go('${m}')">${m==='dashboard'?'📊 Dashboard':m==='audit'?'📜 Audit log':m==='settings'?'⚙️ Settings':E[m].i+' '+E[m].t}</div>`).join('')}</aside>
+${NAV.filter(ok).map(m=>`<div class="nav ${V.m===m?'on':''}" onclick="go('${m}')">${IC[m]} ${NAVL[m]||E[m].t}</div>`).join('')}</aside>
 <div class="main"><div class="top cd"><h2>${ttl}</h2>
 ${themeSel('in dk')}
 ${DP?'<button class="btn s dk" onclick="install()">Install app</button>':''}
 <button class="bell" onclick="go('alerts')">🔔${al?`<em class="bl">${al}</em>`:''}</button><span class="un">${esc(S.name)}</span><span class="bd dk">${esc(S.role)}</span><button class="btn g s dk" onclick="logout()">Logout</button></div>
-<div id="v">${V.m==='dashboard'?dash():V.m==='alerts'?alv():V.m==='audit'?aud():V.m==='settings'?sett():tbl(V.m)}</div></div>
+<div id="v">${({dashboard:dash,alerts:alv,audit:aud,settings:sett,routes,trips,announce:ann}[V.m]||(()=>tbl(V.m)))()}</div></div>
 <nav class="bn cd">${tabs().map(m=>`<button class="bi ${V.m===m?'on':''}" onclick="go('${m}')"><i>${IC[m]}${m==='orders'&&pend?`<em>${pend}</em>`:m==='alerts'&&al?`<em>${al}</em>`:''}</i><span>${LB[m]}</span></button>`).join('')}<button class="bi ${moreItems().includes(V.m)?'on':''}" onclick="more()"><i>☰</i><span>More</span></button></nav>`}
-const TONE={Overdue:'red',Low:'red',Blocked:'red','Pending Approval':'amb','On Hold':'amb',Approved:'blu',Dispatched:'pur',Delivered:'grn',Paid:'grn',OK:'grn',Active:'grn',Unpaid:'org',Cancelled:'mut',Inactive:'mut',New:'mut'};
+const TONE={Overdue:'red',Low:'red',Blocked:'red','Pending Approval':'amb','On Hold':'amb',Approved:'blu',Dispatched:'pur',Delivered:'grn',Paid:'grn',OK:'grn',Active:'grn',Unpaid:'org',Cancelled:'mut',Inactive:'mut',New:'mut',Hot:'red',Warm:'amb',Cold:'blu',Won:'grn',Lost:'mut',Open:'amb',Assigned:'blu',Resolved:'grn',Leakage:'red','Low rating':'red','Followed up':'grn'};
 const FILL={red:'#dc2626',amb:'#f59e0b',org:'#ea580c',grn:'#16a34a',blu:'#2563eb',pur:'#7c3aed',wa:'#059669',mut:'#94a3b8'};
-function bdg(v){const t=TONE[v];return`<span class="bd${t?' t-'+t:''}${['Overdue','Pending Approval','Low'].includes(v)?' bl':''}">${esc(v)}</span>`}
+function bdg(v){const t=TONE[v];return`<span class="bd${t?' t-'+t:''}${['Overdue','Pending Approval','Low','Leakage','Low rating'].includes(v)?' bl':''}">${esc(v)}</span>`}
 function donut(d,m){const t=d.reduce((a,x)=>a+x.v,0)||1;let acc=0;const c=d.map(x=>{const p=x.v/t*100,s=`<circle r="15.9155" cx="21" cy="21" fill="none" stroke="${x.c}" stroke-width="6" stroke-dasharray="${p} ${100-p}" stroke-dashoffset="${25-acc}" style="cursor:pointer" onclick="go('${m}','${x.l}')"/>`;acc+=p;return s}).join('');
 return`<div class="dn"><svg width="170" height="170" viewBox="0 0 42 42">${c}<text x="21" y="22.5" text-anchor="middle" font-size="7" font-weight="700" fill="currentColor">${t===1&&!d.some(x=>x.v)?0:t}</text></svg><div class="leg">${d.map(x=>`<div onclick="go('${m}','${x.l}')"><i style="background:${x.c}"></i>${x.l} <b>${x.v}</b></div>`).join('')}</div></div>`}
 const PAL=['#2563eb','#f59e0b','#16a34a','#dc2626','#8b5cf6','#06b6d4','#64748b'];
-function dash(){const ov=DB.invoices.filter(i=>E.invoices.st(i)==='Overdue'),out=DB.invoices.filter(i=>i.status==='Unpaid').reduce((a,i)=>a+(+i.amount||0),0),wa=DB.orders.filter(o=>o.src==='WhatsApp'&&o.date===TD).length;
+function dash(){const ov=DB.invoices.filter(i=>E.invoices.st(i)==='Overdue'),out=DB.invoices.filter(i=>i.status==='Unpaid').reduce((a,i)=>a+(+i.amount||0),0),wa=DB.orders.filter(o=>o.src==='WhatsApp'&&o.date===TD).length,svO=DB.services.filter(x=>x.status!=='Resolved'),fb=DB.feedback.filter(f=>f.date>=dd(-30));
 /* [label, number, count, screen, filter, colour, icon, blink] */
 const K=[['Active customers',null,DB.customers.filter(c=>c.status==='Active').length,'customers','Active','blu','🏢'],
 ['Pending approval',null,DB.orders.filter(o=>o.status==='Pending Approval').length,'orders','Pending Approval','amb','⏳',1],
@@ -230,7 +256,13 @@ const K=[['Active customers',null,DB.customers.filter(c=>c.status==='Active').le
 ['Outstanding','₹'+out.toLocaleString('en-IN'),out,'invoices','Outstanding','org','₹'],
 ['Low stock items',null,DB.stock.filter(s=>E.stock.st(s)==='Low').length,'stock','Low','red',CYL,1],
 ['Delivered orders',null,DB.orders.filter(o=>o.status==='Delivered').length,'orders','Delivered','grn','✅'],
-['WhatsApp orders today',null,wa,'orders','WhatsApp today','wa','💬',Date.now()-(window.WAP||0)<6e4]].filter(k=>ok(k[3]));
+['WhatsApp orders today',null,wa,'orders','WhatsApp today','wa','💬',Date.now()-(window.WAP||0)<6e4],
+['Hot leads',null,DB.leads.filter(l=>l.temp==='Hot'&&!['Won','Lost'].includes(l.stage)).length,'leads','Hot','red','🔥'],
+['Follow-ups due',null,DB.leads.filter(l=>l.fup&&l.fup<=TD&&!['Won','Lost'].includes(l.stage)).length,'leads','Follow-up due','amb','📅',1],
+['Open service requests',null,svO.length,'services','Open',svO.some(x=>x.type==='Gas leakage')?'red':'amb','🛠️',1],
+['Avg rating (30 days)',fb.length?(fb.reduce((a,f)=>a+(+f.rating||0),0)/fb.length).toFixed(1)+' ★':'',fb.length,'feedback','',fb.length&&fb.reduce((a,f)=>a+(+f.rating||0),0)/fb.length<3?'red':'grn','⭐'],
+['Tomorrow’s deliveries',null,DB.orders.filter(o=>o.need===dd(1)&&o.status==='Approved').length,'routes','','blu','🗺️'],
+...(S.role!=='Owner'?[['My stops today',null,myStops(TD).filter(o=>o.status!=='Delivered').length,'trips','','pur','🚚']]:[])].filter(k=>ok(k[3]));
 const od=OS.map(s=>({l:s,v:DB.orders.filter(o=>o.status===s).length,c:FILL[TONE[s]||'mut']})).filter(x=>x.v);
 const sd=SKUS.map((s,i)=>({l:s,v:DB.stock.filter(x=>x.sku===s).reduce((a,x)=>a+x.filled,0),c:PAL[i]}));
 const ag=[['Not due',x=>x.due>=TD],['1–30 days',x=>x.due<TD&&x.due>=dd(-30)],['31–60 days',x=>x.due<dd(-30)&&x.due>=dd(-60)],['60+ days',x=>x.due<dd(-60)]].map((a,i)=>({l:a[0],v:DB.invoices.filter(x=>x.status==='Unpaid'&&a[1](x)).length,c:PAL[i+2]}));
@@ -240,21 +272,25 @@ return`<div class="grid">${K.map(([l,txt,n,m,f,t,ic,b])=>`<div class="cd k t-${n
 function alv(){return`<div class="cd p">${alerts().map(a=>`<div class="al ${a.c}" onclick="go('${a.m}','${a.f}')">${esc(a.t)}</div>`).join('')||'No alerts'}</div>`}
 const age=x=>x.status!=='Unpaid'?'':x.due>=TD?'Not due':x.due>=dd(-30)?'1–30 days':x.due>=dd(-60)?'31–60 days':'60+ days';
 function fr(m){const q=V.q.toLowerCase(),f=V.f;return DB[m].filter(r=>{if(m==='users'&&r.status==='Removed')return false;
-if(q&&!Object.entries(r).filter(x=>x[0]!=='pw').map(x=>x[1]).concat(m==='orders'||m==='invoices'?cn(r):[]).join(' ').toLowerCase().includes(q))return false;
-return!f||(E[m].st?E[m].st(r):'')===f||(m==='stock'&&r.sku===f)||(m==='invoices'&&(age(r)===f||(f==='Outstanding'&&r.status==='Unpaid')))||(m==='orders'&&(r.src===f||(f==='WhatsApp today'&&r.src==='WhatsApp'&&r.date===TD)))})}
-function rows(m){const e=E[m];return fr(m).map(r=>`<tr>${e.f.filter(vis).map(f=>{const v=r[f[0]];return`<td>${f[0]==='status'?bdg(e.st?e.st(r):v):f[2]==='m'?esc(permText(v)):f[2]==='c'?esc(cn(r)):esc(v)}</td>`}).join('')}${e.st&&!e.f.some(f=>f[0]==='status')?`<td>${bdg(e.st(r))}</td>`:''}<td><button class="btn s g" onclick="openForm('${m}','${esc(r.id)}')">Edit</button>${canDel(m)?` <button class="btn s r" onclick="del('${m}','${esc(r.id)}')">${m==='users'?'Remove':'Delete'}</button>`:''}</td></tr>`).join('')||`<tr><td colspan="12">No records</td></tr>`}
+if(q&&!Object.entries(r).filter(x=>x[0]!=='pw').map(x=>x[1]).concat(E[m].f.some(x=>x[2]==='c')?cn(r):[]).join(' ').toLowerCase().includes(q))return false;
+return!f||(E[m].st?E[m].st(r):'')===f||(m==='stock'&&r.sku===f)||(m==='invoices'&&(age(r)===f||(f==='Outstanding'&&r.status==='Unpaid')))||(m==='orders'&&(r.src===f||(f==='WhatsApp today'&&r.src==='WhatsApp'&&r.date===TD)))||(m==='leads'&&(r.stage===f||(f==='Follow-up due'&&r.fup&&r.fup<=TD&&!['Won','Lost'].includes(r.stage))))||(m==='services'&&f==='Open'&&r.status!=='Resolved')})}
+function rows(m){const e=E[m];return fr(m).map(r=>`<tr>${e.f.filter(vis).map(f=>{const v=r[f[0]];return`<td>${f[0]==='status'?bdg(e.st?e.st(r):v):f[2]==='m'?esc(permText(v)):f[2]==='c'?esc(cn(r)):f[2]==='u'?esc(uname(v)):esc(v)}</td>`}).join('')}${e.st&&!e.f.some(f=>f[0]==='status')?`<td>${bdg(e.st(r))}</td>`:''}<td>${m==='leads'&&r.stage!=='Won'&&ok('customers')?`<button class="btn s" onclick="conv('${esc(r.id)}')">Convert</button> `:''}<button class="btn s g" onclick="openForm('${m}','${esc(r.id)}')">Edit</button>${canDel(m)?` <button class="btn s r" onclick="del('${m}','${esc(r.id)}')">${m==='users'?'Remove':'Delete'}</button>`:''}</td></tr>`).join('')||`<tr><td colspan="12">No records</td></tr>`}
 function card(m,r){const st=E[m].st?E[m].st(r):'',n=x=>(+x||0).toLocaleString('en-IN');let h='',s='',mt=[];
-if(m==='orders'){h=cn(r);s=`${r.sku} × ${r.qty}`;mt=[r.loc&&'📍 '+r.loc,'🗓 '+r.date,r.need&&'⏰ Need '+r.need+(r.slot?' · '+r.slot:''),r.src&&(r.src==='WhatsApp'?'💬 ':'')+r.src,r.empties!==''&&r.empties!=null&&'↩ Empties '+r.empties]}
-else if(m==='customers'){h=r.name;s=r.category;mt=[r.phone&&'📞 '+r.phone,+r.credit?'Limit ₹'+n(r.credit):'No credit limit']}
+if(m==='orders'){h=cn(r);s=`${r.sku} × ${r.qty}${rate(r.sku)?' · ₹'+n(r.qty*rate(r.sku)):''}`;const vh=DB.vehicles.find(v=>v.id===r.veh);mt=[r.loc&&'📍 '+r.loc,'🗓 '+r.date,r.need&&'🚚 Deliver '+r.need+(r.slot?' · '+r.slot:''),vh&&'🚛 '+vh.name,r.src&&(r.src==='WhatsApp'?'💬 ':'')+r.src,r.empties!==''&&r.empties!=null&&'↩ Empties '+r.empties]}
+else if(m==='customers'){h=r.name;s=r.category;mt=[+r.credit?'Limit ₹'+n(r.credit):'No credit limit']}
 else if(m==='stock'){h=r.location;s=r.sku;mt=['Filled '+r.filled,'Empty '+r.empty,'Min '+(r.min||0)]}
 else if(m==='invoices'){h=cn(r);s=`₹${n(r.amount)} · #${r.invoice}`;mt=['Due '+r.due,age(r)]}
 else if(m==='users'){h=r.name;s=r.username;mt=['Role: '+r.role]}
+else if(m==='leads'){h=r.name;s=[r.person,r.area].filter(Boolean).join(' · ');const due=r.fup&&r.fup<=TD&&!['Won','Lost'].includes(r.stage);mt=[r.stage,r.fup&&(due?'⏰ Follow-up '+r.fup+' (due)':'📅 Follow-up '+r.fup),+r.cyl&&r.cyl+' cyl / month',S.role==='Owner'&&r.by&&'👤 '+uname(r.by)]}
+else if(m==='services'){h=cn(r);s=r.type;mt=['🗓 '+r.date,r.assign&&'👤 '+uname(r.assign),r.details]}
+else if(m==='feedback'){h=cn(r);s='★'.repeat(+r.rating||0)+'☆'.repeat(5-(+r.rating||0));mt=['🗓 '+r.date,r.oid&&'Order '+r.oid,r.comment&&'“'+r.comment+'”']}
+else if(m==='vehicles'){h=r.name;s='Capacity '+r.cap+' cylinders';mt=[r.driver?'🧑‍✈️ '+uname(r.driver):'No driver set']}
 else{h=r.name;s=permText(r.modules)}
 mt=mt.filter(Boolean);
-return`<div class="rc t-${TONE[st]||'mut'}"><div class="h"><div style="min-width:0"><b>${esc(h)}</b>${s?`<div class="s">${esc(s)}</div>`:''}</div>${st?bdg(st):''}</div>${mt.length?`<div class="mt">${mt.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:''}<div class="ac"><button class="btn s g" onclick="openForm('${m}','${esc(r.id)}')">Edit</button>${canDel(m)?`<button class="btn s r" onclick="del('${m}','${esc(r.id)}')">${m==='users'?'Remove':'Delete'}</button>`:''}</div></div>`}
+return`<div class="rc t-${TONE[st]||'mut'}"><div class="h"><div style="min-width:0"><b>${esc(h)}</b>${s?`<div class="s">${esc(s)}</div>`:''}</div>${st?bdg(st):''}</div>${mt.length?`<div class="mt">${mt.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:''}<div class="ac">${r.phone&&['customers','leads'].includes(m)?`<a class="btn s g" href="tel:${esc(r.phone)}">📞 Call</a>`:''}${m==='leads'&&r.stage!=='Won'&&ok('customers')?`<button class="btn s" onclick="conv('${esc(r.id)}')">Convert</button>`:''}<button class="btn s g" onclick="openForm('${m}','${esc(r.id)}')">Edit</button>${canDel(m)?`<button class="btn s r" onclick="del('${m}','${esc(r.id)}')">${m==='users'?'Remove':'Delete'}</button>`:''}</div></div>`}
 const cards=m=>fr(m).map(r=>card(m,r)).join('')||'<div style="text-align:center;color:var(--mu);padding:20px">No records</div>';
 function refreshList(){const a=V.m==='audit',tb=$('#tb'),cl=$('#cl');if(tb)tb.innerHTML=a?ar():rows(V.m);if(cl)cl.innerHTML=a?acards():cards(V.m)}
-function tbl(m){const e=E[m],opts=e.st?[...new Set(DB[m].map(e.st).concat(m==='invoices'?['Overdue','Outstanding']:[]))].filter(x=>x!=='Removed'):[];
+function tbl(m){const e=E[m],opts=e.st?[...new Set(DB[m].map(e.st).concat({invoices:['Overdue','Outstanding'],leads:['Hot','Warm','Cold','Follow-up due','New','Contacted','Visited','Negotiating','Won','Lost'],services:['Open'],feedback:['Low rating']}[m]||[]))].filter(x=>x&&x!=='Removed'&&!/^★/.test(x)):[];
 return`<div class="cd p"><div class="tools"><input class="in" placeholder="Search…" value="${esc(V.q)}" oninput="V.q=this.value;refreshList()">
 ${opts.length?`<select class="in" onchange="V.f=this.value;R()"><option value="">All</option>${(V.f&&!opts.includes(V.f)?opts.concat(V.f):opts).map(o=>`<option ${V.f===o?'selected':''}>${esc(o)}</option>`).join('')}</select>`:''}
 <button class="btn dk" onclick="openForm('${m}')">+ Add</button><button class="btn g" onclick="csv('${m}')">⬇ CSV</button><button class="btn g" onclick="print()">🖨 Print / Save PDF</button></div>
@@ -272,6 +308,9 @@ if(t==='m'){const has=String(v).split(',').map(x=>x.trim());return PERMS.map(([p
 if(t==='c'){const c=cOf(r);v=c?c.id:'';return sel(k,[['','— choose —']].concat([...DB.customers].sort((a,b)=>String(a.name).localeCompare(b.name)).map(x=>[x.id,x.name+(x.status!=='Active'?` (${x.status})`:'')])),v)}
 if(t==='l'){const ls=locs();if(v&&!ls.some(x=>lc(x)===lc(v)))ls.push(v);return sel(k,[['','— choose when dispatching —']].concat(ls.map(x=>[x,x])),v)+note('Stock is taken from this location when the order is dispatched.')}
 if(t==='s'||t==='r'){const ol=t==='r'?DB.roles.map(x=>x.name):o;return sel(k,ol.map(x=>[x,x||'—']),v)}
+if(t==='u'){if(m==='leads'&&k==='by'){if(!v)v=S.id;if(!own)return sel(k,[[S.id,S.name]],S.id)}return sel(k,[['','—']].concat(DB.users.filter(u=>u.status!=='Removed').map(u=>[u.id,u.name])),v)}
+if(t==='g')return`<div class="geo"><input class="in" name="${k}" value="${esc(v)}" placeholder="lat,lng or paste a Google Maps link" autocomplete="off"><button type="button" class="btn g s" onclick="geoFill(this)">📍 Use my current location</button></div>`;
+if(t==='d'&&!id&&!v&&(k==='date'||(m==='leads'&&k==='fup')))v=k==='fup'?dd(2):TD;
 const ro=(m==='users'&&k==='username'&&id)||(m==='customers'&&k==='credit'&&!own);
 return`<input class="in" name="${k}" type="${t==='n'?'number':t==='d'?'date':t==='p'?'password':'text'}" value="${t==='p'?'':esc(v)}" ${t==='n'?'min="0"':''} ${ro?'readonly style="opacity:.6"':''} placeholder="${t==='p'&&id?'Ignored when editing':''}" autocomplete="off">${ro?note(k==='username'?'The login email cannot be changed. Remove this user and add a new one instead.':'Only the Owner can change the credit limit.'):''}`};
 $('#md').innerHTML=`<div class="mod"><form class="cd" onsubmit="return sv(event,'${m}','${esc(id||'')}')"><h3>${id?'Edit':'Add'} ${e.s}</h3>${e.f.filter(f=>!(m==='users'&&f[2]==='p'&&id)).map(f=>`<label>${f[1]}</label>${inp(f)}`).join('')}
@@ -290,6 +329,9 @@ if(ex&&!id){Object.assign(ex,{name:o.name,role:o.role,status:o.status});log('Rea
 if(m==='customers'){if(!own)o.credit=old?(+old.credit||0):0;
 if(DB.customers.some(c=>c.id!==id&&lc(c.name)===lc(o.name)))return bad('A customer with this name already exists');
 if(old&&old.name!==o.name&&DB.orders.concat(DB.invoices).some(r=>!r.cid&&r.customer===old.name))return bad('Some older orders or invoices are linked to this customer by name only. Ask the Owner to sign in once (the app links them automatically), then rename.')}
+if(m==='leads'){if(!own||!o.by)o.by=old&&!own?old.by:(o.by||S.id);if(!own&&o.by!==S.id)return bad('You can only save your own leads')}
+if(m==='vehicles'&&!(Number.isInteger(o.cap)&&o.cap>0))return bad('Capacity must be a whole number above 0');
+if(!id&&['services','feedback'].includes(m))o.ct=new Date().toISOString();
 if(m==='stock'&&DB.stock.some(s=>s.id!==id&&s.sku===o.sku&&lc(s.location)===lc(o.location)))return bad(`There is already a ${o.sku} record at ${o.location}. Edit that one instead`);
 if(m==='invoices'&&DB.invoices.some(i=>i.invoice===o.invoice&&i.id!==id))return bad('Invoice number already exists');
 if(m==='roles'&&o.name!=='Owner'){const k=o.modules.split(',');if(!k.some(x=>x&&x!=='approve'))return bad('Tick at least one screen');if(k.includes('approve')&&!k.includes('orders'))return bad('To approve orders, tick Orders also')}
@@ -306,12 +348,13 @@ if((changed||custCh)&&c.status!=='Active')return bad('Customer must be Active (n
 if(!old&&!['New','Pending Approval'].includes(o.status))return bad('A new order must start as New or Pending Approval');
 if(old&&changed&&!(TR[old.status]||[]).includes(o.status))return bad(`Cannot move an order from ${old.status} to ${o.status}`);
 if(!ok('approve')){if(changed&&o.status==='Approved')return bad('You do not have permission to approve orders');if(more&&['Approved','Dispatched','Delivered'].includes(old.status))return bad('Only a user with approval permission can change the customer or size, or increase the quantity, after approval')}
+if(changed&&o.status==='Approved'&&!o.need)return bad('Set the Delivery date before approving. The customer will be told this date.');
 if(['Dispatched','Delivered'].includes(o.status)&&!o.loc)return bad('Choose the "From location" (where the cylinders are dispatched from)');
-if((changed||more)&&['Approved','Dispatched'].includes(o.status)){const due=owed(c),lim=+c.credit||0;
-if(lim>0&&due>lim){const t=`${c.name} owes ₹${due.toLocaleString('en-IN')}, above the credit limit of ₹${lim.toLocaleString('en-IN')}.`;if(!own)return bad(t+' Only the Owner can allow this order.');if(!confirm(t+' Allow this order anyway?'))return false;over=`Credit limit override for order ${oid}: ${t}`}}
+if((changed||more)&&['Approved','Dispatched'].includes(o.status)){const due=owed(c),lim=+c.credit||0,val=o.qty*rate(o.sku);
+if(lim>0&&due+val>lim){const t=`${c.name} owes ₹${due.toLocaleString('en-IN')}${val?` and this order is ₹${val.toLocaleString('en-IN')}`:''}, above the credit limit of ₹${lim.toLocaleString('en-IN')}.`;if(!own)return bad(t+' Only the Owner can allow this order.');if(!confirm(t+' Allow this order anyway?'))return false;over=`Credit limit override for order ${oid}: ${t}`}}
 const r=mv(old,{...o},oid);if(typeof r==='string')return bad(r);notes=r}
 const pwd=o.pw;if(m==='users'){delete o.pw;if(!id){window.fbCreateUser(o.username,pwd).then(uid=>{o.id=uid;const i=DB.users.findIndex(u=>u.id===uid);if(i>=0)DB.users[i]=o;else DB.users.push(o);log('Created user '+o.username);cm()}).catch(x=>bad(x.message));return false}}
-let msg;if(id){Object.assign(DB[m].find(x=>x.id===id),o);msg=`Updated ${m} ${id}`}else{if(!o.id)o.id=newId({customers:'C',orders:'O',stock:'S',invoices:'I',users:'U',roles:'R'}[m]);DB[m].push(o);msg=`Created ${m} ${o.id}`}
+let msg;if(id){Object.assign(DB[m].find(x=>x.id===id),o);msg=`Updated ${m} ${id}`}else{if(!o.id)o.id=newId({customers:'C',orders:'O',stock:'S',invoices:'I',users:'U',roles:'R',leads:'L',services:'SR',feedback:'F',vehicles:'V'}[m]);DB[m].push(o);msg=`Created ${m} ${o.id}`}
 [msg,...notes,over].filter(Boolean).forEach(a=>log(a));
 save();cm();R();return false}
 function del(m,id){const u=m==='users';$('#md').innerHTML=`<div class="mod"><div class="cd"><h3>${u?'Remove user':'Delete'} ${esc(id)}?</h3><p>${u?'Their login will be switched off and they will be signed out. You can add the same email again later.':'This cannot be undone.'+(m==='orders'?' Stock moved by this order will be reversed.':'')}</p><button class="btn r" onclick="dl('${m}','${esc(id)}')">${u?'Remove':'Delete'}</button> <button class="btn g" onclick="cm()">Cancel</button></div></div>`}
@@ -328,9 +371,85 @@ const aud2=()=>DB.audit.map(a=>({time:a.t,user:a.u,role:a.role,action:a.a}));
 const aF=()=>DB.audit.filter(a=>!V.q||(a.u+a.a+a.role).toLowerCase().includes(V.q.toLowerCase()));
 const acards=()=>aF().map(a=>`<div class="rc t-mut"><b style="font-size:14px">${esc(a.a)}</b><div class="mt"><span>🕒 ${new Date(a.t).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}</span><span>👤 ${esc(a.u)} · ${esc(a.role)}</span></div></div>`).join('')||'<div style="text-align:center;color:var(--mu);padding:20px">No entries</div>';
 function ar(){return DB.audit.filter(a=>!V.q||(a.u+a.a+a.role).toLowerCase().includes(V.q.toLowerCase())).map(a=>`<tr><td>${new Date(a.t).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}</td><td>${esc(a.u)}</td><td>${esc(a.role)}</td><td>${esc(a.a)}</td></tr>`).join('')||'<tr><td colspan="4">No entries</td></tr>'}
-function sett(){const s=DB.s;return`<div class="cd p" style="max-width:520px"><h3>Company branding</h3><label>Company name</label><input class="in" id="sn" value="${esc(s.name)}"><label>Tagline</label><input class="in" id="st" value="${esc(s.tag)}"><label>Accent colour</label><input type="color" id="sc" value="${s.color}"><label>Logo (small image)</label><input type="file" accept="image/*" id="sl" class="in">
-<div style="margin-top:14px"><button class="btn" onclick="sset()">Save branding</button> <button class="btn g" onclick="DB.s.logo='';save();R()">Remove logo</button></div>
-</div>`}
+/* ---------- Settings: branding, rates, deliveries, announcement template ---------- */
+const ANN0="Dear {name},\nLPG cylinder rates for {month} (incl. GST):\n• 19 kg: ₹{r19}\n• 33 kg: ₹{r33}\n• 47.5 kg: ₹{r47}\n• 425 kg: ₹{r425}\nTo order, just send \"Hi\" on WhatsApp.\n— {dealer}";
+function sett(){const s=DB.s,rt=s.rates||{};return`<div class="g2" style="margin-top:0;align-items:start"><div class="cd p"><h3>Company branding</h3><label>Company name</label><input class="in" id="sn" value="${esc(s.name)}"><label>Tagline</label><input class="in" id="st" value="${esc(s.tag)}"><label>Accent colour</label><input type="color" id="sc" value="${s.color}"><label>Logo (small image)</label><input type="file" accept="image/*" id="sl" class="in">
+<div style="margin-top:14px"><button class="btn" onclick="sset()">Save branding</button> <button class="btn g" onclick="DB.s.logo='';save();R()">Remove logo</button></div></div>
+<div class="cd p"><h3>💰 Cylinder rates (incl. GST)</h3><label>Rates for month</label><input class="in" type="month" id="rm" value="${esc(s.rateMonth||TD.slice(0,7))}">
+${SKUS.map((k,i)=>`<label>${k} (₹ per cylinder)</label><input class="in" type="number" min="0" step="0.01" id="r${i}" value="${esc(rt[k]||'')}">`).join('')}
+<div class="sec">Deliveries</div><label>Godown map location (start point of every route)</label><div class="geo"><input class="in" id="dep" value="${esc(s.depot||'')}" placeholder="lat,lng or paste a Google Maps link"><button type="button" class="btn g s" onclick="geoFill(this)">📍 Use my current location</button></div>
+<label>Drivers dispatch stock from</label>${sel('defLoc',[['','— location with most stock —']].concat(locs().map(x=>[x,x])),s.defLoc||'').replace('name="defLoc"','id="dl"')}
+<div class="sec">Monthly rate announcement</div><label>Message template</label><textarea class="in" id="at" rows="9">${esc(s.annTpl||ANN0)}</textarea>
+<div style="font-size:12px;color:var(--mu);margin-top:4px">Fills in automatically: {name} {month} {r19} {r33} {r47} {r425} {dealer}</div>
+<label>Send automatically on (once WhatsApp is connected)</label>${sel('annDay',[['1','1st of every month'],['2','2nd of every month']],s.annDay||'1').replace('name="annDay"','id="ad"')}
+<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="srates()">Save rates & settings</button><button class="btn g" onclick="go('announce')">📣 Open announcement</button></div></div></div>`}
+function srates(){const r={};SKUS.forEach((k,i)=>{const v=+$('#r'+i).value;if(v>0)r[k]=v});Object.assign(DB.s,{rates:r,rateMonth:$('#rm').value,depot:$('#dep').value.trim(),defLoc:$('#dl').value,annTpl:$('#at').value,annDay:$('#ad').value});
+if($('#dep').value.trim()&&!geoOf($('#dep').value))alert('Note: the godown location could not be read as map coordinates. Use “Use my current location” at the godown, or paste a full Google Maps link.');
+log('Updated rates & delivery settings');save();R();toast('Saved ✓',1)}
+/* ---------- Rate announcement ---------- */
+const monthName=m=>{if(!m)return'';const[y,mo]=m.split('-');return new Date(+y,+mo-1,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'})};
+const fillT=(t,name)=>t.replace(/\{name\}/g,name).replace(/\{month\}/g,monthName(DB.s.rateMonth)).replace(/\{r19\}/g,rate('19 kg')||'—').replace(/\{r33\}/g,rate('33 kg')||'—').replace(/\{r47\}/g,rate('47.5 kg')||'—').replace(/\{r425\}/g,rate('425 kg')||'—').replace(/\{dealer\}/g,DB.s.name);
+const AUD=[['active','Active customers'],['inactive','Inactive / on-hold customers'],['hot','🔥 Hot leads'],['warm','🌤 Warm leads'],['cold','❄️ Cold leads']];
+function recips(a){const r=[];DB.customers.forEach(c=>{const g=c.status==='Active'?'active':'inactive';if(a[g])r.push({name:c.name,phone:c.phone,ok:c.waok!=='No',type:c.status==='Active'?'Customer':c.status+' customer'})});
+DB.leads.forEach(l=>{if(['Won','Lost'].includes(l.stage))return;if(a[lc(l.temp)])r.push({name:l.person||l.name,phone:l.phone,ok:l.waok==='Yes',type:l.temp+' lead · '+l.name})});return r}
+function ann(){const a=V.aud||(V.aud={active:1,hot:1,warm:1}),all=recips(a),to=all.filter(x=>x.ok&&ph(x.phone)),skip=all.length-to.length,t=DB.s.annTpl||ANN0;
+return`<div class="g2" style="margin-top:0;align-items:start"><div class="cd p"><h3>1. Who gets it?</h3>${AUD.map(([k,l])=>`<label class="ck"><input type="checkbox" ${a[k]?'checked':''} onchange="V.aud.${k}=this.checked;R()"> ${l}</label>`).join('')}
+<h3 style="margin-top:16px">2. Message</h3>${rate('19 kg')?'':'<div class="al d">Rates are not set yet. Add them in Settings first.</div>'}<div class="wa">${esc(fillT(t,to[0]?to[0].name:'Customer name'))}</div><button class="btn g s" onclick="go('settings')">✏ Edit rates or message</button></div>
+<div class="cd p"><h3>3. Send to ${to.length} ${to.length===1?'person':'people'}</h3><div style="font-size:13px;color:var(--mu);margin-bottom:10px">Until WhatsApp is connected, tap <b>Send</b> for each person. WhatsApp opens with the message ready, so you only tap send. After WhatsApp is connected, the app sends to everyone automatically on the ${DB.s.annDay==2?'2nd':'1st'} of each month.${skip?` <b>${skip} skipped</b> (no phone number, or a lead who has not agreed to WhatsApp messages).`:''}</div>
+<div class="cl2">${to.map(x=>`<div class="rc t-wa"><div class="h"><div style="min-width:0"><b>${esc(x.name)}</b><div class="s" style="font-size:12px;color:var(--mu)">${esc(x.phone)} · ${esc(x.type)}</div></div><a class="btn s" style="background:#059669;text-decoration:none;flex:none" target="_blank" rel="noopener" href="https://wa.me/${ph(x.phone)}?text=${encodeURIComponent(fillT(t,x.name))}" onclick="this.textContent='Opened ✓';this.style.background='#64748b'">Send ▶</a></div></div>`).join('')||'<div style="color:var(--mu)">Nobody selected.</div>'}</div></div></div>`}
+/* ---------- Leads: convert to customer ---------- */
+function conv(id){const l=DB.leads.find(x=>x.id===id);if(!l)return;if(!ok('customers'))return info('Not allowed','You need Customers access to convert a lead.');
+const ex=DB.customers.find(c=>lc(c.name)===lc(l.name));if(ex)return info('Already a customer',`A customer named ${esc(ex.name)} already exists. Mark this lead as Won instead.`);
+$('#md').innerHTML=`<div class="mod"><div class="cd"><h3>Convert ${esc(l.name)} to a customer?</h3><p>Name, phone, address, map location and category are copied. The lead is marked <b>Won</b>.${S.role==='Owner'?'':' The Owner will set the credit limit.'}</p><button class="btn" onclick="conv2('${esc(id)}')">✅ Convert</button> <button class="btn g" onclick="cm()">Cancel</button></div></div>`}
+function conv2(id){const l=DB.leads.find(x=>x.id===id);if(!l)return cm();const c={id:newId('C'),name:l.name,category:l.category||'Other',phone:l.phone||'',address:[l.address,l.area].filter(Boolean).join(', '),geo:l.geo||'',credit:0,waok:l.waok==='No'?'No':'Yes',status:'Active',lead:l.id};
+DB.customers.push(c);Object.assign(l,{stage:'Won',cid:c.id});[`Created customers ${c.id} from lead ${l.id}`,`Lead ${l.id} marked Won`].forEach(a=>log(a));cm();toast('✅ '+l.name+' is now a customer',1)}
+/* ---------- Route plan ---------- */
+const cgeo=o=>geoOf((cOf(o)||{}).geo);
+const addrOf=o=>{const c=cOf(o)||{};return o.addr||c.address||''};
+const ptOf=o=>{const g=cgeo(o);return g?g.join(','):[addrOf(o),cn(o)].filter(Boolean).join(', ')};
+function mapsUrl(stops){if(!stops.length)return'';const p=stops.slice(0,10).map(ptOf),dep=geoOf(DB.s.depot),e=encodeURIComponent;
+return`https://www.google.com/maps/dir/?api=1${dep?'&origin='+dep.join(','):''}&destination=${e(p[p.length-1])}${p.length>1?'&waypoints='+e(p.slice(0,-1).join('|')):''}&travelmode=driving`}
+const navUrl=o=>`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(ptOf(o))}&travelmode=driving`;
+const dayOrders=d=>DB.orders.filter(o=>o.need===d&&['Approved','Dispatched','Delivered'].includes(o.status));
+const inVeh=(d,vid)=>dayOrders(d).filter(o=>o.veh===vid).sort((a,b)=>(a.seq||0)-(b.seq||0));
+function routes(){const d=V.rd||dd(1),vs=DB.vehicles.filter(v=>v.status!=='Inactive'),day=dayOrders(d),un=day.filter(o=>!vs.some(v=>v.id===o.veh)),nod=DB.orders.filter(o=>o.status==='Approved'&&!o.need);
+const vsel=o=>`<select class="in" ${o.status!=='Approved'?'disabled':''} onchange="rAssign('${esc(o.id)}',this.value)"><option value="">— vehicle —</option>${vs.map(v=>`<option value="${esc(v.id)}" ${o.veh===v.id?'selected':''}>${esc(v.name)}</option>`).join('')}</select>`;
+const stop=(o,i)=>`<div class="rc t-${TONE[o.status]||'mut'}"><div class="h"><div style="min-width:0"><b>${i!=null?(i+1)+'. ':''}${esc(cn(o))}</b><div class="s">${esc(o.sku)} × ${o.qty}${o.slot?' · '+esc(o.slot):''}</div></div>${bdg(o.status)}</div><div class="mt"><span>📍 ${esc(addrOf(o)||'No address saved')}</span>${cgeo(o)?'':'<span>⚠ no map pin</span>'}</div><div class="ac rt">${vsel(o)}${i!=null&&o.status==='Approved'?`<button class="btn s g i" onclick="rMove('${esc(o.id)}',-1)">▲</button><button class="btn s g i" onclick="rMove('${esc(o.id)}',1)">▼</button>`:''}</div></div>`;
+return`<div class="cd p"><div class="tools"><input class="in" type="date" value="${d}" onchange="V.rd=this.value;R()" style="max-width:200px">${day.some(o=>o.status==='Approved')?'<button class="btn" onclick="autoPlan()">⚡ Auto-plan</button>':''}${ok('vehicles')?`<button class="btn g" onclick="go('vehicles')">🚛 Vehicles (${vs.length})</button>`:''}</div>
+<div style="font-size:13px;color:var(--mu)">${day.length} order(s) for ${d} · ${day.reduce((a,o)=>a+o.qty,0)} cylinders.${geoOf(DB.s.depot)?'':' Tip: set the godown location in Settings so routes start from there.'}</div></div>
+${vs.length?'':`<div class="cd p" style="margin-top:12px">No vehicles yet. ${ok('vehicles')?`<button class="btn s" onclick="go('vehicles')">Add your vehicles</button>`:'Ask the owner to add vehicles.'}</div>`}
+<div class="g2">${vs.map(v=>{const st=inVeh(d,v.id),load=st.reduce((a,o)=>a+o.qty,0),cap=+v.cap||15;return`<div class="cd p"><div class="h" style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:10px"><div><b>🚚 ${esc(v.name)}</b><div style="font-size:12px;color:var(--mu)">${v.driver?'🧑‍✈️ '+esc(uname(v.driver)):'No driver set'}</div></div><span class="bd t-${load>cap?'red':load?'blu':'mut'}">${load}/${cap} cyl</span></div>
+<div class="cl2">${st.map((o,i)=>stop(o,i)).join('')||'<div style="color:var(--mu)">No stops.</div>'}</div>${st.length?`<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:10px" target="_blank" rel="noopener" href="${mapsUrl(st)}">🧭 Open route in Google Maps</a>`:''}</div>`}).join('')}</div>
+${un.length?`<div class="cd p" style="margin-top:14px"><h3>Not on a vehicle (${un.length})</h3><div class="cl2">${un.map(o=>stop(o)).join('')}</div></div>`:''}
+${nod.length?`<div class="cd p" style="margin-top:14px"><h3>Approved, no delivery date (${nod.length})</h3><div class="cl2">${nod.map(o=>`<div class="rc t-blu"><b>${esc(cn(o))}</b><div class="s">${esc(o.sku)} × ${o.qty}</div><div class="ac"><button class="btn s" onclick="rDate('${esc(o.id)}')">Deliver on ${d}</button></div></div>`).join('')}</div></div>`:''}`}
+function rAssign(id,vid){const d=V.rd||dd(1),o=DB.orders.find(x=>x.id===id);if(!o)return;o.veh=vid;o.seq=vid?inVeh(d,vid).filter(x=>x.id!==id).length+1:0;log(`Route: order ${id} ${vid?'on '+((DB.vehicles.find(v=>v.id===vid)||{}).name||vid):'removed from vehicle'}`);R()}
+function rMove(id,k){const o=DB.orders.find(x=>x.id===id);if(!o)return;const l=inVeh(o.need,o.veh);l.forEach((x,i)=>x.seq=i+1);const i=l.indexOf(o),j=i+k;if(j<0||j>=l.length)return R();[l[i].seq,l[j].seq]=[l[j].seq,l[i].seq];save();R()}
+function rDate(id){const o=DB.orders.find(x=>x.id===id);if(!o)return;o.need=V.rd||dd(1);log(`Route: order ${id} delivery date ${o.need}`);R()}
+function autoPlan(){const d=V.rd||dd(1),vs=DB.vehicles.filter(v=>v.status!=='Inactive');if(!vs.length)return info('No vehicles','Add your vehicles first.');
+const dep=geoOf(DB.s.depot),dist=(a,b)=>!a||!b?1e9:Math.hypot(a[0]-b[0],(a[1]-b[1])*Math.cos(a[0]*Math.PI/180));
+const pool=dayOrders(d).filter(o=>o.status==='Approved');pool.forEach(o=>{o.veh='';o.seq=0});
+for(const v of vs){const fixed=inVeh(d,v.id);let cap=(+v.cap||15)-fixed.reduce((a,o)=>a+o.qty,0),cur=fixed.length?cgeo(fixed[fixed.length-1])||dep:dep,seq=fixed.length;
+for(;;){const c=pool.filter(o=>!o.veh&&o.qty<=cap);if(!c.length)break;c.sort((a,b)=>dist(cur,cgeo(a))-dist(cur,cgeo(b)));const o=c[0];o.veh=v.id;o.seq=++seq;cap-=o.qty;cur=cgeo(o)||cur}}
+const n=pool.filter(o=>!o.veh).length;log(`Route: auto-planned ${pool.length-n} order(s) for ${d}`);R();
+if(n)info('Some orders did not fit',`${n} order(s) did not fit in the vehicles. Assign them to a second trip by hand, or move them to another day.`)}
+/* ---------- Driver trip ---------- */
+function dLoc(o){const p=DB.s.defLoc&&stk(DB.s.defLoc,o.sku);if(p)return p.location;const g=DB.stock.filter(s=>s.sku===o.sku).sort((a,b)=>b.filled-a.filled)[0];return g?g.location:''}
+function trips(){const d=V.rd||TD,own=S.role==='Owner',vs=DB.vehicles.filter(v=>v.status!=='Inactive'&&(own||v.driver===S.id));
+if(!vs.length)return`<div class="cd p">No vehicle is assigned to you yet. Ask the owner to set you as the driver of a vehicle (Route plan → Vehicles).</div>`;
+const vid=vs.some(v=>v.id===V.tv)?V.tv:vs[0].id,st=inVeh(d,vid),left=st.filter(o=>o.status!=='Delivered'),appr=st.filter(o=>o.status==='Approved');
+return`<div class="cd p"><div class="tools"><input class="in" type="date" value="${d}" onchange="V.rd=this.value;R()" style="max-width:200px">${vs.length>1?`<select class="in" onchange="V.tv=this.value;R()">${vs.map(v=>`<option value="${esc(v.id)}" ${v.id===vid?'selected':''}>${esc(v.name)}</option>`).join('')}</select>`:`<b>🚚 ${esc(vs[0].name)}</b>`}</div>
+<div style="font-size:13px;color:var(--mu)">${st.length} stop(s) · ${st.reduce((a,o)=>a+o.qty,0)} cylinders · ${left.length} left</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${left.length?`<a class="btn" style="text-decoration:none" target="_blank" rel="noopener" href="${mapsUrl(left)}">🧭 Open full route</a>`:''}${appr.length?`<button class="btn g" onclick="tStart('${esc(vid)}','${d}')">🚚 Start trip (dispatch ${appr.length})</button>`:''}</div></div>
+<div class="cl2" style="margin-top:12px">${st.map((o,i)=>{const c=cOf(o)||{};return`<div class="rc t-${TONE[o.status]||'mut'}"><div class="h"><div style="min-width:0"><b>${i+1}. ${esc(cn(o))}</b><div class="s">${esc(o.sku)} × ${o.qty}${o.slot?' · '+esc(o.slot):''}</div></div>${bdg(o.status)}</div>
+<div class="mt"><span>📍 ${esc(addrOf(o)||'No address saved')}</span>${o.expEmpt?`<span>↩ Collect ${o.expEmpt} empties</span>`:''}${o.remarks?`<span>📝 ${esc(o.remarks)}</span>`:''}</div>
+<div class="ac">${c.phone?`<a class="btn s g" href="tel:${esc(c.phone)}">📞 Call</a>`:''}<a class="btn s g" target="_blank" rel="noopener" href="${navUrl(o)}">🧭 Navigate</a>
+${o.status==='Approved'?`<button class="btn s" onclick="tAct('${esc(o.id)}','Dispatched')">🚚 Dispatch</button>`:o.status==='Dispatched'?`<input class="in" type="number" min="0" id="em-${esc(o.id)}" value="${o.expEmpt!==''&&o.expEmpt!=null?o.expEmpt:o.qty}" style="width:70px;flex:none" title="Empties collected"><button class="btn s" style="background:#16a34a" onclick="tAct('${esc(o.id)}','Delivered')">✅ Delivered</button>`:`<span style="align-self:center;color:var(--t-grn);font-weight:600">✓ Done · ${o.empties} empties</span>`}</div></div>`}).join('')||'<div class="cd p">No stops for this day.</div>'}</div>`}
+function tAct(id,stt,quiet){const o=DB.orders.find(x=>x.id===id);if(!o||!(TR[o.status]||[]).includes(stt))return false;const neu={...o,status:stt};
+if(stt==='Dispatched'&&!neu.loc){neu.loc=dLoc(o);if(!neu.loc){info('No stock location',`No ${esc(o.sku)} stock record found. Ask the owner to check Cylinder stock.`);return false}}
+if(stt==='Delivered'){const e=$('#em-'+id),n=e?+e.value:o.qty;if(!(Number.isInteger(n)&&n>=0)){alert('Empties collected must be 0 or more');return false}neu.empties=n}
+const r=mv(o,neu,id);if(typeof r==='string'){info('Not possible',esc(r));return false}
+Object.assign(o,{status:neu.status,loc:neu.loc,empties:neu.empties});[`Trip: order ${id} ${stt}`,...r].forEach(a=>log(a));if(!quiet)R();return true}
+function tStart(vid,d){const l=inVeh(d,vid).filter(o=>o.status==='Approved');let n=0;for(const o of l){if(!tAct(o.id,'Dispatched',1))break;n++}R();if(n)toast(`🚚 ${n} order(s) dispatched`,1)}
 function sset(){const f=$('#sl').files[0],go2=l=>{DB.s.name=$('#sn').value;DB.s.tag=$('#st').value;DB.s.color=$('#sc').value;if(l)DB.s.logo=l;log('Updated branding');save();R()};
 if(f&&f.size>=400000)return info('Logo too large','Please choose an image smaller than 400 KB. Nothing was saved.');
 if(f){const r=new FileReader();r.onload=()=>go2(r.result);r.readAsDataURL(f)}else go2()}
@@ -340,12 +459,12 @@ R();
 <script type="module">
 import{initializeApp,deleteApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import{getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUserWithEmailAndPassword,sendPasswordResetEmail}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import{initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,getDoc,setDoc,deleteDoc,writeBatch,increment,collection,onSnapshot,query,orderBy,limit}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import{initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,getDoc,setDoc,deleteDoc,writeBatch,increment,collection,onSnapshot,query,orderBy,limit,where}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const cfg={apiKey:"AIzaSyCsQy3f5zARt9FW_1PNmvZuC4iPOJzj1sM",authDomain:"lpgdms.firebaseapp.com",projectId:"lpgdms",storageBucket:"lpgdms.firebasestorage.app",messagingSenderId:"1025952882462",appId:"1:1025952882462:web:e7a454817cc475c6c2b30f"};
 const app=initializeApp(cfg),auth=getAuth(app);
 const db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
-const COLS=['customers','orders','stock','invoices','users','roles'];
-let snap={},dUn=[],cUn=[],msg='',mods=[],seen=null,linkedOnce=false;
+const COLS=['customers','orders','stock','invoices','users','roles','leads','services','feedback','vehicles'];
+let snap={},dUn=[],cUn=[],msg='',mods=[],seen={},linkedOnce=false;
 /* redraw after a change from the server; if someone is typing in a search box, refresh only the table so the keyboard stays open */
 const ui=()=>{if(!S||$('#md').innerHTML)return;const a=document.activeElement,tb=$('#tb');if(tb&&a&&a.matches&&a.matches('#v .tools input')){refreshList();return}R()};
 const fail=e=>{console.warn(e.code,e.message);info('Not saved',e.code==='permission-denied'?'You do not have permission for this change (or it would make stock negative), so it was not saved. Please check the record again.':'The change could not be saved: '+esc(e.message))};
@@ -376,17 +495,24 @@ try{c=await signInWithEmailAndPassword(a,e,p)}catch(y){throw new Error('This ema
 await signOut(a);return c.user.uid}finally{deleteApp(sec).catch(()=>{})}};
 const can=(...m)=>S.role==='Owner'||mods.includes('all')||m.some(x=>mods.includes(x));
 /* Owner only, once per sign-in: link older orders/invoices (saved with the name only) to the customer's ID */
-function backfill(){if(linkedOnce||!S||S.role!=='Owner'||!['customers','orders','invoices'].every(c=>snap[c]))return;linkedOnce=true;let n=0;
+function backfill(){if(linkedOnce||!S||S.role!=='Owner'||!['customers','orders','invoices','roles'].every(c=>snap[c])||!snap.s)return;linkedOnce=true;let n=0;
 ['orders','invoices'].forEach(c=>DB[c].forEach(r=>{if(r.cid)return;const m=DB.customers.filter(x=>x.name===r.customer);if(m.length===1){r.cid=m[0].id;n++}}));
-if(n)log(`Linked ${n} older orders/invoices to customers by ID`)}
+if(n)log(`Linked ${n} older orders/invoices to customers by ID`);
+/* one-time role setup for the new screens */
+const add=(nm,x)=>{const r=DB.roles.find(y=>y.name===nm);if(r&&r.modules!=='all'){const k=r.modules.split(',').map(z=>z.trim());const miss=x.filter(z=>!k.includes(z));if(miss.length){r.modules=k.concat(miss).join(',');log(`Role ${nm}: added ${miss.join(', ')}`)}}};
+if(!DB.s.rolesV2&&DB.roles.length){add('Sales',['leads']);add('Operations',['routes','services']);if(!DB.roles.some(r=>r.name==='Driver')){DB.roles.push({id:'R-DRIVER',name:'Driver',modules:'trips'});log('Created role Driver')}DB.s.rolesV2=1;save()}}
 /* data listeners; restarted whenever the user's role or permissions change */
-function listen(){dUn.forEach(f=>f());dUn=[];seen=null;
-const need={customers:['customers','orders','invoices'],orders:['orders'],stock:['stock','orders'],invoices:['invoices','orders']};
+function listen(){dUn.forEach(f=>f());dUn=[];seen={};
+const need={customers:['customers','orders','invoices','trips','services','routes'],orders:['orders','trips','routes'],stock:['stock','orders','trips'],invoices:['invoices','orders'],leads:['leads'],services:['services'],feedback:['services'],vehicles:['routes','trips']};
+/* salespeople only receive their own leads */
+const src=c=>c==='leads'&&S.role!=='Owner'?query(collection(db,'leads'),where('by','==',S.id)):collection(db,c);
 COLS.forEach(c=>{if(need[c]&&!can(...need[c])){DB[c]=[];delete snap[c];return}
-dUn.push(onSnapshot(collection(db,c),s=>{
-if(c==='orders'){if(seen)s.docChanges().forEach(ch=>{const d=ch.doc.data();if(ch.type==='added'&&!seen.has(d.id)&&d.src==='WhatsApp'&&d.status==='Pending Approval'&&d.ct&&Date.now()-new Date(d.ct)<6e5)(window.WAP=Date.now(),setTimeout(ui,61000)),toast(`🔔 New WhatsApp order · ${cn(d)} · ${d.sku} × ${d.qty}`)});seen=new Set(s.docs.map(d=>d.id))}
+dUn.push(onSnapshot(src(c),s=>{
+if(c==='orders'||c==='services'){if(seen[c])s.docChanges().forEach(ch=>{const d=ch.doc.data();if(ch.type!=='added'||seen[c].has(d.id)||!d.ct||Date.now()-new Date(d.ct)>6e5)return;
+if(c==='orders'&&d.src==='WhatsApp'&&d.status==='Pending Approval'){window.WAP=Date.now();setTimeout(ui,61000);toast(`🔔 New WhatsApp order · ${cn(d)} · ${d.sku} × ${d.qty}`)}
+if(c==='services'&&d.type==='Gas leakage')toast(`⚠ GAS LEAKAGE reported · ${cn(d)} · call now`,0,['services','Open'])});seen[c]=new Set(s.docs.map(d=>d.id))}
 DB[c]=s.docs.map(d=>d.data());snap[c]=Object.fromEntries(DB[c].map(r=>[r.id,JSON.stringify(r)]));if(c==='roles')syncPerm();backfill();ui()},err(c)))});
-dUn.push(onSnapshot(doc(db,'settings','main'),s=>{if(s.exists()){DB.s={...DEF,...s.data()};snap.s=JSON.stringify(DB.s);ui()}},err('settings')));
+dUn.push(onSnapshot(doc(db,'settings','main'),s=>{if(s.exists()){DB.s={...DEF,...s.data()};snap.s=JSON.stringify(DB.s);backfill();ui()}},err('settings')));
 if(S.role==='Owner'){dUn.push(onSnapshot(collection(db,'perm'),s=>{snap.perm=Object.fromEntries(s.docs.map(d=>[d.id,d.data().modules]));if(DB.roles.length)syncPerm()},err('perm')));
 dUn.push(onSnapshot(query(collection(db,'audit'),orderBy('t','desc'),limit(300)),s=>{DB.audit=s.docs.map(d=>d.data());snap.audit=Object.fromEntries(DB.audit.map(r=>[r.id,1]));ui()},err('audit')))}
 else{DB.audit=[];snap.audit={}}}
@@ -400,7 +526,7 @@ if(S.role!=='Owner')perm(S.role);
 cUn.push(onSnapshot(doc(db,'users',uid),s=>{if(!S)return;if(!s.exists()||s.data().status!=='Active')return kick('Your access has been switched off. Please contact the owner.');
 const d=s.data();S.name=d.name;if(d.role!==S.role){S.role=d.role;mods=[];perm(d.role)}else ui()},err('me')))}
 onAuthStateChanged(auth,async u=>{
-dUn.forEach(f=>f());dUn=[];cUn.forEach(f=>f());cUn=[];snap={};linkedOnce=false;seen=null;
+dUn.forEach(f=>f());dUn=[];cUn.forEach(f=>f());cUn=[];snap={};linkedOnce=false;seen={};
 if(!u){S=null;DB=emptyDB();cm();R();if(msg){const el=$('#le');if(el)el.textContent=msg;msg=''}return}
 try{let p=await getDoc(doc(db,'users',u.uid));
 if(!p.exists()){const b=await getDoc(doc(db,'meta','bootstrapped'));
